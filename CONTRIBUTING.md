@@ -76,22 +76,24 @@ git push
 - CI must be green and **one teammate must approve** before merging.
 - Merge with **"Create a merge commit"** (not squash, not rebase). It keeps everyone's individual commits and names, and the spec asks for the full commit history.
 - Delete the branch after merging.
-- **No branch protection on a free private repo, so we do it by hand:** merge **one PR at a time**. The next PR first merges the new `main` into its branch and waits for green CI again. Otherwise two PRs can each pass CI and still break `main` once combined. CI also runs on every push to `main`, so a broken `main` is noticed immediately; if that happens, fixing it is the top priority.
+- **GitHub enforces these rules on `main`** (see "Branch protection" below), so you cannot merge a PR that breaks them.
+- **If GitHub says "This branch is out-of-date":** another PR was merged first. Click **Update branch** (keep the default, a merge) or run `git fetch origin` and `git merge origin/main` on your branch, push, and wait for green CI again. This is on purpose: two PRs can each pass CI and still break `main` once combined. CI also runs on every push to `main`, so if `main` is ever broken, fixing it is the top priority.
 - Reviewing: read the diff, run it if the change is risky, comment kindly and specifically.
 
-### If the repo becomes public later
+### Branch protection
 
-Branch protection and rulesets are free on **public** repos, so if the mentor allows it we switch the rules above from "by hand" to "enforced". Nothing in this starter has to change for that: the CI jobs are named `lint`, `test` and `secrets-scan` so they can be picked as required checks.
+The repo is **public** (the mentor said this is fine), and `main` is protected by the ruleset `protect-main` (Settings → Rules → Rulesets). It enforces:
+- Changes only through a **pull request**: no direct pushes, no force pushes, `main` cannot be deleted.
+- **1 approval** from a teammate. You cannot approve your own PR.
+- The checks `lint`, `test` and `secrets-scan` must pass, and the branch must be **up to date** with `main`.
+- Only **"Create a merge commit"** is allowed as the merge method (the spec asks for the full commit history).
 
-Before flipping to public (it cannot be undone for the history):
-1. Make sure CI's `secrets-scan` is green on the **whole history**, and that nobody ever committed a `.env` or a key (deleting it in a later commit does not remove it from history).
-2. Check there is no real company data, only the synthetic Kestrel data.
+### The repo is public, so be careful
 
-After flipping, in **Settings → Rules → Rulesets → New branch ruleset** (target: `main`):
-- Require a pull request before merging, with **1 approval**.
-- Require status checks to pass: `lint`, `test`, `secrets-scan`, and **require branches to be up to date** (this replaces our "one PR at a time" rule).
-- Block force pushes and deletion.
-- Then update this section and the PR template, and tell the team.
+Everything in the history is visible to everyone, forever. Deleting a file in a later commit does not remove it from history.
+- Never commit `.env`, API keys (Groq) or tokens. Keep them in your local `.env`, which is git-ignored.
+- Only synthetic data (Kestrel Supply Co.), never real company data.
+- GitHub **secret scanning** and **push protection** are turned on, and CI runs a secrets scan. If a key ever leaks, **revoke it first**, then tell the team.
 
 ## Who works where (proposal, to be agreed with the mentor)
 
