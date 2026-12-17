@@ -1,0 +1,17 @@
+# Always use LF line endings in the repo, whatever the operating system.
+# Without this, Windows teammates create CRLF line endings that cause huge diffs,
+# merge conflicts, and broken shell scripts inside Docker.
+* text=auto eol=lf
+
+# Binary files: never touch them.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.docx binary
+*.xlsx binary
+*.woff binary
+*.woff2 binary

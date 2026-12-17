@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Coverage
+.coverage
+.coverage.*
+coverage.json
+coverage.xml
+htmlcov/
+
+# Secrets and local config -- NEVER commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Django
+db.sqlite3
+staticfiles/
+media/
+*.log
+
+# Local data
+pgdata/
+*.dump
+
+# AI models downloaded at runtime (embedding model cache)
+.cache/
+fastembed_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
