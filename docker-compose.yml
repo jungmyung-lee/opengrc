@@ -1,0 +1,77 @@
+# Local development stack.
+#   cp .env.example .env
+#   docker compose up --build
+#
+# Requires the Django project to exist (config/ and manage.py).
+#
+# Start order: db (healthy) -> migrate (runs once) -> web + worker.
+# The one-shot "migrate" service guarantees the database tables exist before the
+# web server and the django-q2 worker start, even on a brand-new database.
+
+x-app: &app
+  image: opengrc-dev
+  build:
+    context: .
+    args:
+      INSTALL_DEV: "1"
+  env_file: .env
+  environment:
+    # Keep the downloaded embedding model between container restarts.
+    FASTEMBED_CACHE_PATH: /models
+  volumes:
+    - .:/app
+    - model_cache:/models
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-opengrc}
+      POSTGRES_USER: ${POSTGRES_USER:-opengrc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-opengrc}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # 5433 on your machine, so it does not clash with a local PostgreSQL.
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-opengrc} -d ${POSTGRES_DB:-opengrc}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    # Local test inbox. Web UI: http://localhost:8025  (SMTP: mailpit:1025)
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"
+
+  migrate:
+    <<: *app
+    command: python manage.py migrate --noinput
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    command: python manage.py runserver 0.0.0.0:8000
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    # django-q2 background worker (AI calls and other slow jobs run here).
+    # It does not auto-reload: after changing task code, run `docker compose restart worker`.
+    <<: *app
+    command: python manage.py qcluster
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  model_cache:
