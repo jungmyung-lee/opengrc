@@ -1,0 +1,29 @@
+# Runtime dependencies (direct only). Edit this file, then run `make lock`.
+# requirements.txt is generated from it and pins every version.
+
+# --- Core (fixed by the spec) ---
+Django~=5.2.0
+django-q2
+psycopg[binary]
+pgvector
+
+# --- Web / UI ---
+django-htmx
+django-crispy-forms
+crispy-bootstrap5
+whitenoise
+gunicorn
+django-environ
+
+# --- Domain ---
+django-simple-history
+python-docx
+openpyxl
+
+# --- Demo data (the seed_demo command is a deliverable, so Faker is a runtime dependency) ---
+Faker
+
+# --- AI ---
+groq
+pydantic
+fastembed

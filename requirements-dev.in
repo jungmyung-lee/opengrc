@@ -1,0 +1,9 @@
+# Dev/CI-only dependencies. requirements-dev.txt is generated from this file.
+-c requirements.txt
+
+pytest
+pytest-django
+pytest-cov
+ruff
+pre-commit
+uv   # used by `make lock` inside the container, so nobody needs to install it locally
