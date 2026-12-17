@@ -40,7 +40,7 @@ django-q2, Groq free tier for AI, a local embedding model for similar issues.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Useful commands: `make help` (or see the table in CONTRIBUTING.md if you do not have `make`).
 
-**Branching:** `main` plus short-lived feature branches and pull requests. We deliberately have no `develop` branch: nothing here is deployed, so there is no "released code" to keep apart from "work in progress", and an extra branch would only add one more merge (and one more way to submit a stale `main`). If the repo becomes public and we can enforce rules on `main`, we can revisit this.
+**Branching:** `main` plus short-lived feature branches and pull requests. We deliberately have no `develop` branch: nothing here is deployed, so there is no "released code" to keep apart from "work in progress", and an extra branch would only add one more merge (and one more way to submit a stale `main`). `main` is protected by a ruleset (pull request, one approval, green CI), so it already plays the safety role a `develop` branch would. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Deliverables checklist
 
