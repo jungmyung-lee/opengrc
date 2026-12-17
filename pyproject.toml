@@ -1,0 +1,33 @@
+# Tool configuration only. Dependencies live in requirements*.in / requirements*.txt.
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["**/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+pythonpath = ["."]
+python_files = ["test_*.py", "tests.py"]
+addopts = "-ra --strict-markers"
+# CI (STRICT mode) fails if no test carries one of these markers. The spec requires that
+# role rules and organization isolation are covered by tests.
+markers = [
+  "isolation: proves another organization's records return 'not found'",
+  "roles: permission tests for the five roles (Admin, Project Manager, Auditor, Viewer, Business User)",
+  "seed: seed_demo is deterministic, idempotent and plants the problems",
+]
+
+[tool.coverage.run]
+# Django apps live in apps/, the AI code lives in ai/ (see CONTRIBUTING.md).
+source = ["apps", "ai"]
+omit = [
+  "*/migrations/*",
+  "*/tests/*",
+  "*/tests.py",
+  "*/test_*.py",
+  "*/conftest.py",
+]
