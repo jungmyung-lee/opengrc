@@ -1,0 +1,154 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # STRICT mode.
+  #   "false": checks that need code the team has not written yet (manage.py, seed_demo,
+  #            role/isolation/seed tests) only print a warning, so early PRs can merge.
+  #   "true" : a missing piece FAILS the build.
+  # >>> Switch to "true" once those pieces exist (target: end of week 2) and keep it "true"
+  # >>> until submission. The final submission must NOT have any skipped check.
+  STRICT: "false"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ruff (same version as requirements-dev.txt)
+        run: pip install "$(grep -E '^ruff==' requirements-dev.txt)"
+      - run: ruff check .
+      - run: ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: opengrc
+          POSTGRES_USER: opengrc
+          POSTGRES_PASSWORD: opengrc
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U opengrc -d opengrc"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://opengrc:opengrc@localhost:5432/opengrc
+      DJANGO_SECRET_KEY: ci-only-not-a-real-secret
+      DJANGO_DEBUG: "0"
+      DJANGO_ALLOWED_HOSTS: localhost
+      EMAIL_HOST: localhost
+      EMAIL_PORT: "1025"
+      # CI never calls Groq: no key, and conftest.py blocks Groq hosts.
+      GROQ_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Is the Django project here yet?
+        id: project
+        run: |
+          if [ -f manage.py ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          elif [ "$STRICT" = "true" ]; then
+            echo "::error::manage.py not found (STRICT mode)"
+            exit 1
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::manage.py not found yet - skipping Django checks until the project skeleton is merged."
+          fi
+
+      - name: Django system check
+        if: steps.project.outputs.present == 'true'
+        run: python manage.py check
+
+      - name: Fail if a model change has no migration (or migrations conflict)
+        if: steps.project.outputs.present == 'true'
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Apply migrations on a real PostgreSQL with pgvector
+        if: steps.project.outputs.present == 'true'
+        run: python manage.py migrate --noinput
+
+      - name: Is seed_demo here yet?
+        id: seed
+        if: steps.project.outputs.present == 'true'
+        run: |
+          if python manage.py help seed_demo > /dev/null 2>&1; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          elif [ "$STRICT" = "true" ]; then
+            echo "::error::seed_demo command not found (STRICT mode)"
+            exit 1
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::seed_demo not found yet - skipping the seed check."
+          fi
+
+      - name: Build the demo company (seed_demo --seed 42)
+        if: steps.seed.outputs.present == 'true'
+        # --skip-embeddings keeps CI fast (no model download). The normal command computes them.
+        run: python manage.py seed_demo --seed 42 --skip-embeddings
+
+      - name: Required tests exist (isolation, roles, seed)
+        if: steps.project.outputs.present == 'true'
+        run: |
+          for marker in isolation roles seed; do
+            set +e
+            pytest -m "$marker" --collect-only -q --no-cov > /dev/null 2>&1
+            code=$?
+            set -e
+            if [ "$code" = "5" ]; then
+              if [ "$STRICT" = "true" ]; then
+                echo "::error::No tests marked '$marker' found (STRICT mode)"
+                exit 1
+              fi
+              echo "::warning::No tests marked '$marker' yet."
+            elif [ "$code" != "0" ]; then
+              echo "::error::pytest failed while collecting tests marked '$marker'"
+              exit 1
+            fi
+          done
+
+      - name: Tests with coverage
+        if: steps.project.outputs.present == 'true'
+        run: pytest --cov --cov-report=json --cov-report=term
+
+      - name: Coverage >= 70% per app
+        if: steps.project.outputs.present == 'true'
+        run: python scripts/check_coverage_per_app.py coverage.json --min 70
+
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scan the whole history, not just the latest commit
+      - name: Scan for committed secrets (gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo" --entrypoint sh zricethezav/gitleaks:v8.21.2 \
+            -c "git config --global --add safe.directory /repo && gitleaks git -v --redact /repo"
