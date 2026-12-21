@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "apps.accounts.apps.AccountsConfig",
+    "django_q",
 ]
 
 MIDDLEWARE = [
@@ -56,6 +57,13 @@ ASGI_APPLICATION = "config.asgi.application"
 
 DATABASES = {
     "default": env.db("DATABASE_URL"),
+}
+
+Q_CLUSTER = {
+    "name": "opengrc",
+    "orm": "default",
+    "timeout": 120,
+    "retry": 180,
 }
 
 AUTH_USER_MODEL = "accounts.User"
