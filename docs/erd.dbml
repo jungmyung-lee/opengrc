@@ -1,0 +1,564 @@
+// openGRC ERD (DBML for https://dbdiagram.io)
+// Source of truth: docs/decisions/0001-tenancy-roles-data-contracts.md and docs/architecture.md
+// [DECIDED]  = confirmed by the mentor or the team
+// [PROPOSED] = our plan, Backend/AI to confirm
+// Tenancy: top-level tables carry organization_id. Child tables are scoped through
+// their parent (for example risks -> objectives -> projects -> organization_id).
+// Actors (who did something) point to memberships, so an actor always belongs to the organization.
+// Auditable tables also get django-simple-history tables (historical_*), not drawn here.
+
+Project openGRC {
+  database_type: 'PostgreSQL'
+  Note: 'AI-assisted internal audit app. Multi-tenant, five roles, PostgreSQL 16 + pgvector.'
+}
+
+// ---------- Enums ----------
+
+Enum membership_role {
+  admin
+  project_manager
+  auditor
+  viewer
+  business_user
+}
+
+Enum membership_status {
+  active
+  inactive
+  leaver
+}
+
+Enum project_status {
+  planning
+  fieldwork
+  reporting
+  closed
+}
+
+Enum test_status {
+  draft
+  in_progress
+  submitted
+  signed_off
+  returned
+}
+
+Enum signoff_decision {
+  approved
+  returned
+}
+
+Enum sample_source {
+  flagged
+  random
+  manual
+}
+
+Enum sample_result {
+  not_tested
+  pass
+  exception
+}
+
+Enum evidence_readability {
+  machine_readable
+  manual_review_only
+}
+
+Enum issue_status {
+  draft
+  open
+  in_remediation
+  closed
+}
+
+Enum action_status {
+  open
+  submitted
+  verified
+  closed
+  rejected
+}
+
+Enum dataset_type {
+  payments
+  vendors
+  hr_employees
+  system_access
+  invoices
+  purchase_orders
+}
+
+Enum upload_status {
+  accepted
+  rejected
+}
+
+Enum check_type {
+  duplicate_payments
+  unknown_vendors
+  same_person_entry_approval
+  paid_before_approved
+  split_purchases
+  leavers_active_access
+}
+
+Enum ai_feature {
+  risk_control_drafter
+  test_step_drafter
+  evidence_checker
+  issue_writer
+  action_checker
+  report_summary_writer
+  similar_past_issues
+}
+
+Enum ai_run_status {
+  queued
+  succeeded
+  failed
+}
+
+Enum suggestion_state {
+  proposed
+  accepted
+  rejected
+}
+
+// ---------- Tenancy and access (DECIDED) ----------
+
+Table organizations {
+  id bigint [pk, increment]
+  name varchar [not null]
+  slug varchar [not null, unique]
+  created_at timestamptz [not null]
+  Note: '[DECIDED] The tenant. Every top-level audit record belongs to one organization.'
+}
+
+Table users {
+  id bigint [pk, increment]
+  email varchar [not null, unique]
+  username varchar [not null, unique]
+  first_name varchar
+  last_name varchar
+  password varchar [not null]
+  is_active boolean [not null, default: true]
+  is_staff boolean [not null, default: false]
+  is_superuser boolean [not null, default: false, note: 'Platform admin only. The app never reads this flag.']
+  date_joined timestamptz [not null]
+  Note: '[DECIDED] Global user (Django AbstractUser). No role or organization here. Users are never deleted.'
+}
+
+Table memberships {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  organization_id bigint [not null]
+  role membership_role [not null]
+  status membership_status [not null, default: 'active', note: 'Only active grants access. leaver is terminal; only an Admin can reverse it (rehire).']
+  created_at timestamptz [not null]
+  indexes {
+    (user_id, organization_id) [unique, name: 'uq_membership_user_org']
+  }
+  Note: '[DECIDED] One role per user per organization. A user may have several memberships. At least one active Admin must remain per organization (our choice).'
+}
+
+Table membership_status_events {
+  id bigint [pk, increment]
+  membership_id bigint [not null]
+  from_status membership_status
+  to_status membership_status [not null]
+  changed_by_id bigint [not null, note: 'membership of the Admin who changed it']
+  reason text [not null]
+  created_at timestamptz [not null]
+  Note: '[DECIDED] Every status change records who, when and why.'
+}
+
+Table project_assignments {
+  id bigint [pk, increment]
+  project_id bigint [not null]
+  membership_id bigint [not null]
+  assigned_by_id bigint
+  created_at timestamptz [not null]
+  indexes {
+    (project_id, membership_id) [unique]
+  }
+  Note: '[DECIDED] PM, Auditor and Viewer see only assigned projects. Admin sees all. PM who creates a project is assigned automatically (our choice).'
+}
+
+// ---------- Configuration ----------
+
+Table project_types {
+  id bigint [pk, increment]
+  organization_id bigint [not null]
+  name varchar [not null]
+  labels jsonb [not null, note: 'e.g. {"risk":"Risk","control":"Control"}']
+  rating_scales jsonb [not null, note: 'ordered labels per scale; ratings are stored as integer rank']
+  testing_rounds jsonb [not null]
+  custom_field_defs jsonb [not null, default: '[]']
+  indexes {
+    (organization_id, name) [unique]
+  }
+  Note: '[PROPOSED] Labels, scales, rounds and custom fields are read from here by every screen, export and AI prompt.'
+}
+
+// ---------- Audit flow (PROPOSED structure) ----------
+
+Table projects {
+  id bigint [pk, increment]
+  organization_id bigint [not null]
+  project_type_id bigint [not null]
+  name varchar [not null]
+  status project_status [not null, default: 'planning']
+  period_start date
+  period_end date
+  custom_fields jsonb [not null, default: '{}']
+  created_by_id bigint
+  created_at timestamptz [not null]
+  Note: 'Entry point for everything below. Reached only if the user is assigned (or is Admin). Integer ids; the URL id grants nothing.'
+}
+
+Table objectives {
+  id bigint [pk, increment]
+  project_id bigint [not null]
+  title varchar [not null]
+  description text
+  position int [not null, default: 0]
+}
+
+Table risks {
+  id bigint [pk, increment]
+  objective_id bigint [not null]
+  title varchar [not null]
+  description text
+  inherent_rating int [note: 'integer rank; label comes from the project type scale']
+  residual_rating int
+  source_suggestion_id bigint [unique, note: 'set when created by accepting an AI suggestion; unique = accepted only once']
+  created_by_id bigint
+  created_at timestamptz [not null]
+}
+
+Table controls {
+  id bigint [pk, increment]
+  project_id bigint [not null]
+  reference varchar
+  title varchar [not null]
+  description text
+  control_type varchar
+  frequency varchar
+  owner_id bigint [note: 'membership of the control owner']
+  source_suggestion_id bigint [unique]
+  created_by_id bigint
+  created_at timestamptz [not null]
+  Note: 'A control belongs to a project.'
+}
+
+Table risk_controls {
+  risk_id bigint [not null]
+  control_id bigint [not null]
+  indexes {
+    (risk_id, control_id) [pk]
+  }
+  Note: 'Risk and Control are many-to-many (plain or explicit through model; to be agreed by everyone during system design; Data recommends an explicit model, and the table name is a placeholder). Only a risk and a control of the same project may be linked.'
+}
+
+Table control_tests {
+  id bigint [pk, increment]
+  control_id bigint [not null]
+  round varchar [note: 'key from project_type.testing_rounds']
+  test_steps jsonb [not null, default: '[]']
+  status test_status [not null, default: 'draft']
+  conclusion text
+  performed_by_id bigint [note: 'membership (Auditor)']
+  submitted_at timestamptz
+  source_suggestion_id bigint [unique]
+  created_at timestamptz [not null]
+}
+
+Table test_signoffs {
+  id bigint [pk, increment]
+  control_test_id bigint [not null]
+  signed_by_id bigint [not null, note: 'must differ from performed_by (no self sign-off, enforced in code and tested)']
+  decision signoff_decision [not null]
+  comment text
+  signed_at timestamptz [not null]
+  Note: '[DECIDED] Nobody signs off their own work, Admin included.'
+}
+
+Table samples {
+  id bigint [pk, increment]
+  control_test_id bigint [not null]
+  source sample_source [not null, note: 'recorded on every sample']
+  flagged_record_id bigint [note: 'set when source = flagged']
+  random_seed int [note: 'set when source = random, so the pick can be reproduced']
+  reference varchar [note: 'record key from the CSV or a manual reference']
+  record_snapshot jsonb
+  result sample_result [not null, default: 'not_tested']
+  notes text
+  created_by_id bigint
+  created_at timestamptz [not null]
+  Note: '[DECIDED] Samples come from flagged records, random selection or manual selection.'
+}
+
+Table evidence {
+  id bigint [pk, increment]
+  sample_id bigint [note: 'test evidence on a sample']
+  action_id bigint [note: 'supporting evidence on an action (Business User)']
+  file_path varchar [not null, note: 'served only through org-checked views, never raw /media']
+  original_name varchar [not null]
+  content_type varchar
+  size_bytes bigint
+  sha256 char(64) [not null]
+  readability evidence_readability [not null, note: 'TXT, CSV, DOCX, text PDF = machine_readable. Scanned PDF and images = manual_review_only.']
+  extracted_text text
+  uploaded_by_id bigint [not null]
+  uploaded_at timestamptz [not null]
+  Note: 'Exactly one of sample_id or action_id is set (check constraint). No OCR.'
+}
+
+Table issues {
+  id bigint [pk, increment]
+  project_id bigint [not null]
+  control_test_id bigint
+  title varchar [not null]
+  description text
+  severity int [note: 'integer rank; label from project type']
+  status issue_status [not null, default: 'draft']
+  recommendation text
+  reviewed_by_id bigint
+  source_suggestion_id bigint [unique]
+  embedding vector(384) [note: 'pgvector, for similar past issues. Dimension depends on the local model.']
+  created_by_id bigint
+  created_at timestamptz [not null]
+}
+
+Table actions {
+  id bigint [pk, increment]
+  issue_id bigint [not null]
+  title varchar [not null]
+  description text
+  owner_id bigint [not null, note: 'membership of the assignee (usually a Business User)']
+  due_date date
+  status action_status [not null, default: 'open']
+  submitted_at timestamptz
+  verified_by_id bigint
+  verified_at timestamptz
+  created_by_id bigint
+  created_at timestamptz [not null]
+  Note: '[DECIDED] A Business User sees and updates only actions (and issues) assigned to them.'
+}
+
+Table action_comments {
+  id bigint [pk, increment]
+  action_id bigint [not null]
+  author_id bigint [not null]
+  body text [not null]
+  created_at timestamptz [not null]
+}
+
+Table reminders {
+  id bigint [pk, increment]
+  action_id bigint [not null]
+  send_at timestamptz [not null]
+  sent_at timestamptz
+  Note: '[PROPOSED] Sent by the django-q2 worker to the local mail inbox (mailpit).'
+}
+
+Table reports {
+  id bigint [pk, increment]
+  project_id bigint [not null]
+  format varchar [not null, note: 'docx or xlsx']
+  file_path varchar [not null]
+  summary_suggestion_id bigint
+  generated_by_id bigint [not null]
+  generated_at timestamptz [not null]
+}
+
+// ---------- Data checks (DECIDED) ----------
+
+Table data_uploads {
+  id bigint [pk, increment]
+  project_id bigint [not null]
+  dataset dataset_type [not null]
+  original_name varchar [not null]
+  file_path varchar [not null]
+  sha256 char(64) [not null]
+  row_count int
+  status upload_status [not null]
+  validation_errors jsonb [note: 'first 20 problems with row numbers; a rejected file is never partly saved']
+  uploaded_by_id bigint [not null]
+  uploaded_at timestamptz [not null]
+  Note: 'Required: payments, vendors, hr_employees, system_access. Optional: invoices, purchase_orders. Extra columns and any column order are accepted; extra columns are ignored.'
+}
+
+Table data_check_runs {
+  id bigint [pk, increment]
+  project_id bigint [not null]
+  check check_type [not null]
+  params jsonb [not null, default: '{}', note: 'e.g. split purchase limit and window in days']
+  input_hash char(64) [not null, note: 'hash of the input files, so a run can be reproduced']
+  flagged_count int [not null, default: 0]
+  started_by_id bigint [not null]
+  started_at timestamptz [not null]
+  Note: 'Checks are pure Python functions, unit-tested against the seed answer keys.'
+}
+
+Table data_check_run_inputs {
+  run_id bigint [not null]
+  upload_id bigint [not null]
+  indexes {
+    (run_id, upload_id) [pk]
+  }
+}
+
+Table flagged_records {
+  id bigint [pk, increment]
+  run_id bigint [not null]
+  upload_id bigint [not null]
+  row_number int [not null]
+  record_key varchar [not null]
+  reason text [not null]
+  details jsonb
+  Note: 'A flagged record is a candidate, not a finding.'
+}
+
+// ---------- AI (PROPOSED structure, rules DECIDED) ----------
+
+Table ai_runs {
+  id bigint [pk, increment]
+  organization_id bigint [not null]
+  project_id bigint
+  feature ai_feature [not null]
+  requested_by_id bigint [not null]
+  status ai_run_status [not null, default: 'queued']
+  model varchar
+  prompt_version varchar
+  input_hash char(64)
+  raw_output text
+  error text
+  latency_ms int
+  created_at timestamptz [not null]
+  Note: 'The AI run log shown in the demo. Groq free tier only; CI never calls it.'
+}
+
+Table ai_suggestions {
+  id bigint [pk, increment]
+  run_id bigint [not null]
+  kind varchar [not null, note: 'risk, control, test_step, issue_draft, summary, ...']
+  payload jsonb [not null]
+  state suggestion_state [not null, default: 'proposed']
+  decided_by_id bigint
+  decided_at timestamptz
+  Note: '[DECIDED] AI only suggests. A human accepts or edits before anything is saved. Accept creates the real record and sets its source_suggestion_id.'
+}
+
+// ---------- Relationships ----------
+
+Ref: memberships.user_id > users.id
+Ref: memberships.organization_id > organizations.id
+Ref: membership_status_events.membership_id > memberships.id
+Ref: membership_status_events.changed_by_id > memberships.id
+
+Ref: project_types.organization_id > organizations.id
+Ref: projects.organization_id > organizations.id
+Ref: projects.project_type_id > project_types.id
+Ref: projects.created_by_id >? memberships.id
+Ref: project_assignments.project_id > projects.id
+Ref: project_assignments.membership_id > memberships.id
+Ref: project_assignments.assigned_by_id >? memberships.id
+
+Ref: objectives.project_id > projects.id
+Ref: risks.objective_id > objectives.id
+Ref: risks.created_by_id >? memberships.id
+Ref: controls.project_id > projects.id
+Ref: controls.owner_id >? memberships.id
+Ref: controls.created_by_id >? memberships.id
+Ref: risk_controls.risk_id > risks.id
+Ref: risk_controls.control_id > controls.id
+
+Ref: control_tests.control_id > controls.id
+Ref: control_tests.performed_by_id >? memberships.id
+Ref: test_signoffs.control_test_id > control_tests.id
+Ref: test_signoffs.signed_by_id > memberships.id
+Ref: samples.control_test_id > control_tests.id
+Ref: samples.flagged_record_id >? flagged_records.id
+Ref: samples.created_by_id >? memberships.id
+Ref: evidence.sample_id >? samples.id
+Ref: evidence.action_id >? actions.id
+Ref: evidence.uploaded_by_id > memberships.id
+
+Ref: issues.project_id > projects.id
+Ref: issues.control_test_id >? control_tests.id
+Ref: issues.reviewed_by_id >? memberships.id
+Ref: issues.created_by_id >? memberships.id
+Ref: actions.issue_id > issues.id
+Ref: actions.owner_id > memberships.id
+Ref: actions.verified_by_id >? memberships.id
+Ref: actions.created_by_id >? memberships.id
+Ref: action_comments.action_id > actions.id
+Ref: action_comments.author_id > memberships.id
+Ref: reminders.action_id > actions.id
+Ref: reports.project_id > projects.id
+Ref: reports.generated_by_id > memberships.id
+Ref: reports.summary_suggestion_id >? ai_suggestions.id
+
+Ref: data_uploads.project_id > projects.id
+Ref: data_uploads.uploaded_by_id > memberships.id
+Ref: data_check_runs.project_id > projects.id
+Ref: data_check_runs.started_by_id > memberships.id
+Ref: data_check_run_inputs.run_id > data_check_runs.id
+Ref: data_check_run_inputs.upload_id > data_uploads.id
+Ref: flagged_records.run_id > data_check_runs.id
+Ref: flagged_records.upload_id > data_uploads.id
+
+Ref: ai_runs.organization_id > organizations.id
+Ref: ai_runs.project_id >? projects.id
+Ref: ai_runs.requested_by_id > memberships.id
+Ref: ai_suggestions.run_id > ai_runs.id
+Ref: ai_suggestions.decided_by_id >? memberships.id
+Ref: risks.source_suggestion_id - ai_suggestions.id
+Ref: controls.source_suggestion_id - ai_suggestions.id
+Ref: control_tests.source_suggestion_id - ai_suggestions.id
+Ref: issues.source_suggestion_id - ai_suggestions.id
+
+// ---------- Table groups ----------
+
+TableGroup tenancy_and_access {
+  organizations
+  users
+  memberships
+  membership_status_events
+  project_assignments
+}
+
+TableGroup configuration {
+  project_types
+}
+
+TableGroup audit_flow {
+  projects
+  objectives
+  risks
+  controls
+  risk_controls
+  control_tests
+  test_signoffs
+  samples
+  evidence
+  issues
+  actions
+  action_comments
+  reminders
+  reports
+}
+
+TableGroup data_checks {
+  data_uploads
+  data_check_runs
+  data_check_run_inputs
+  flagged_records
+}
+
+TableGroup ai {
+  ai_runs
+  ai_suggestions
+}
