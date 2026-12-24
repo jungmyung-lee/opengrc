@@ -324,6 +324,7 @@ Table issues {
   severity int [note: 'integer rank; label from project type']
   status issue_status [not null, default: 'draft']
   recommendation text
+  assignee_id bigint [note: 'membership responsible for the issue; Business User sees only issues/actions assigned to them']
   reviewed_by_id bigint
   source_suggestion_id bigint [unique]
   embedding vector(384) [note: 'pgvector, for similar past issues. Dimension depends on the local model.']
@@ -443,12 +444,15 @@ Table ai_runs {
 Table ai_suggestions {
   id bigint [pk, increment]
   run_id bigint [not null]
-  kind varchar [not null, note: 'risk, control, test_step, issue_draft, summary, ...']
-  payload jsonb [not null]
+  kind varchar [not null, note: 'risk, control, test_step, evidence_check, issue_draft, action_check, summary']
+  payload jsonb [not null, note: 'the AI-proposed payload exactly as validated; never overwritten by edits']
+  edited_payload jsonb [note: 'human-edited replacement payload when the suggestion is changed before saving']
+  edited_by_id bigint [note: 'membership of the person who edited the suggestion']
+  edited_at timestamptz
   state suggestion_state [not null, default: 'proposed']
   decided_by_id bigint
   decided_at timestamptz
-  Note: '[DECIDED] AI only suggests. A human accepts or edits before anything is saved. Accept creates the real record and sets its source_suggestion_id.'
+  Note: '[DECIDED] AI only suggests. A human edits and accepts or rejects every output before anything is saved. The original payload, edited payload, editor, decider and timestamps are all logged. Accept creates the real record and sets its source_suggestion_id.'
 }
 
 // ---------- Relationships ----------
@@ -488,6 +492,7 @@ Ref: evidence.uploaded_by_id > memberships.id
 
 Ref: issues.project_id > projects.id
 Ref: issues.control_test_id >? control_tests.id
+Ref: issues.assignee_id >? memberships.id
 Ref: issues.reviewed_by_id >? memberships.id
 Ref: issues.created_by_id >? memberships.id
 Ref: actions.issue_id > issues.id
@@ -514,6 +519,7 @@ Ref: ai_runs.organization_id > organizations.id
 Ref: ai_runs.project_id >? projects.id
 Ref: ai_runs.requested_by_id > memberships.id
 Ref: ai_suggestions.run_id > ai_runs.id
+Ref: ai_suggestions.edited_by_id >? memberships.id
 Ref: ai_suggestions.decided_by_id >? memberships.id
 Ref: risks.source_suggestion_id - ai_suggestions.id
 Ref: controls.source_suggestion_id - ai_suggestions.id
