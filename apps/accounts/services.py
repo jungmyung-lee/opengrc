@@ -45,15 +45,15 @@ def change_membership_status(
         flat=True,
     ).get(pk=target_membership.pk)
 
-    Organization.objects.select_for_update().get(
-        pk=target_org_id
-    )
+    Organization.objects.select_for_update().get(pk=target_org_id)
 
     # Lock and retrieve fresh records from the database.
-    membership_ids = sorted([
-        actor_membership.pk,
-        target_membership.pk,
-    ])
+    membership_ids = sorted(
+        [
+            actor_membership.pk,
+            target_membership.pk,
+        ]
+    )
 
     locked_memberships = {
         membership.pk: membership
@@ -69,25 +69,16 @@ def change_membership_status(
         raise ValidationError("Actor or target membership does not exist.")
 
     # The actor must be an active Admin.
-    if (
-        actor.status != Membership.Status.ACTIVE
-        or actor.role != Membership.Role.ADMIN
-    ):
-        raise PermissionDenied(
-            "Only an active Admin can change membership status."
-        )
+    if actor.status != Membership.Status.ACTIVE or actor.role != Membership.Role.ADMIN:
+        raise PermissionDenied("Only an active Admin can change membership status.")
 
     # Both memberships must belong to the same organization.
     if actor.organization_id != target.organization_id:
-        raise PermissionDenied(
-            "You cannot modify membership in another organization."
-        )
+        raise PermissionDenied("You cannot modify membership in another organization.")
 
     # Ordinary changes cannot reactivate a LEAVER.
     if target.status == Membership.Status.LEAVER:
-        raise ValidationError(
-            "A LEAVER membership requires an explicit rehire."
-        )
+        raise ValidationError("A LEAVER membership requires an explicit rehire.")
 
     if new_status not in (
         Membership.Status.ACTIVE,
@@ -114,9 +105,7 @@ def change_membership_status(
         ).count()
 
         if active_admin_count <= 1:
-            raise ValidationError(
-                "An organization must have at least one active Admin."
-            )
+            raise ValidationError("An organization must have at least one active Admin.")
 
     old_status = target.status
     target.status = new_status
@@ -146,14 +135,14 @@ def rehire_membership(
         flat=True,
     ).get(pk=target_membership.pk)
 
-    Organization.objects.select_for_update().get(
-        pk=target_org_id
-    )
+    Organization.objects.select_for_update().get(pk=target_org_id)
 
-    membership_ids = sorted([
-        actor_membership.pk,
-        target_membership.pk,
-    ])
+    membership_ids = sorted(
+        [
+            actor_membership.pk,
+            target_membership.pk,
+        ]
+    )
 
     locked_memberships = {
         membership.pk: membership
@@ -168,23 +157,14 @@ def rehire_membership(
     if actor is None or target is None:
         raise ValidationError("Actor or target membership does not exist.")
 
-    if (
-        actor.status != Membership.Status.ACTIVE
-        or actor.role != Membership.Role.ADMIN
-    ):
-        raise PermissionDenied(
-            "Only an active Admin can rehire a membership."
-        )
+    if actor.status != Membership.Status.ACTIVE or actor.role != Membership.Role.ADMIN:
+        raise PermissionDenied("Only an active Admin can rehire a membership.")
 
     if actor.organization_id != target.organization_id:
-        raise PermissionDenied(
-            "You cannot modify membership in another organization."
-        )
+        raise PermissionDenied("You cannot modify membership in another organization.")
 
     if target.status != Membership.Status.LEAVER:
-        raise ValidationError(
-            "Only a LEAVER membership can be rehired."
-        )
+        raise ValidationError("Only a LEAVER membership can be rehired.")
 
     if not reason or not reason.strip():
         raise ValidationError("A reason is required for rehire.")
@@ -218,15 +198,15 @@ def change_membership_role(
         flat=True,
     ).get(pk=target_membership.pk)
 
-    Organization.objects.select_for_update().get(
-        pk=target_org_id
-    )
+    Organization.objects.select_for_update().get(pk=target_org_id)
 
     # Lock and retrieve fresh records from the database.
-    membership_ids = sorted([
-        actor_membership.pk,
-        target_membership.pk,
-    ])
+    membership_ids = sorted(
+        [
+            actor_membership.pk,
+            target_membership.pk,
+        ]
+    )
 
     locked_memberships = {
         membership.pk: membership
@@ -242,25 +222,16 @@ def change_membership_role(
         raise ValidationError("Actor or target membership does not exist.")
 
     # The actor must be an active Admin.
-    if (
-        actor.status != Membership.Status.ACTIVE
-        or actor.role != Membership.Role.ADMIN
-    ):
-        raise PermissionDenied(
-            "Only an active Admin can change membership roles."
-        )
+    if actor.status != Membership.Status.ACTIVE or actor.role != Membership.Role.ADMIN:
+        raise PermissionDenied("Only an active Admin can change membership roles.")
 
     # Both memberships must belong to the same organization.
     if actor.organization_id != target.organization_id:
-        raise PermissionDenied(
-            "You cannot modify membership in another organization."
-        )
+        raise PermissionDenied("You cannot modify membership in another organization.")
 
     # Only ACTIVE memberships can have their roles changed.
     if target.status != Membership.Status.ACTIVE:
-        raise ValidationError(
-            "Only ACTIVE memberships can have their roles changed."
-        )
+        raise ValidationError("Only ACTIVE memberships can have their roles changed.")
 
     if new_role not in Membership.Role.values:
         raise ValidationError("Invalid membership role.")
@@ -272,10 +243,7 @@ def change_membership_role(
         raise ValidationError("Membership already has this role.")
 
     # An organization must always retain at least one active Admin.
-    if (
-        target.role == Membership.Role.ADMIN
-        and new_role != Membership.Role.ADMIN
-    ):
+    if target.role == Membership.Role.ADMIN and new_role != Membership.Role.ADMIN:
         active_admin_count = Membership.objects.filter(
             organization_id=target.organization_id,
             role=Membership.Role.ADMIN,
@@ -283,9 +251,7 @@ def change_membership_role(
         ).count()
 
         if active_admin_count <= 1:
-            raise ValidationError(
-                "An organization must have at least one active Admin."
-            )
+            raise ValidationError("An organization must have at least one active Admin.")
 
     old_role = target.role
     target.role = new_role

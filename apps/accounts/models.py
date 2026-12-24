@@ -1,5 +1,5 @@
-from django.contrib.auth.models import AbstractUser
 from django.conf import settings
+from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
@@ -94,10 +94,7 @@ class MembershipStatusHistory(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return (
-            f"{self.membership} | "
-            f"{self.old_status} → {self.new_status}"
-        )
+        return f"{self.membership} | {self.old_status} → {self.new_status}"
 
 
 class MembershipRoleHistory(models.Model):

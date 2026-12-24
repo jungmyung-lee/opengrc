@@ -119,12 +119,8 @@ class MembershipStatusServiceTests(TestCase):
             password="test-password-123",
         )
 
-        self.organization = Organization.objects.create(
-            name="Service Test Organization"
-        )
-        self.other_organization = Organization.objects.create(
-            name="Other Organization"
-        )
+        self.organization = Organization.objects.create(name="Service Test Organization")
+        self.other_organization = Organization.objects.create(name="Other Organization")
 
         self.admin_membership = Membership.objects.create(
             user=self.admin_user,
@@ -158,9 +154,7 @@ class MembershipStatusServiceTests(TestCase):
             Membership.Status.INACTIVE,
         )
 
-        history = MembershipStatusHistory.objects.get(
-            membership=self.target_membership
-        )
+        history = MembershipStatusHistory.objects.get(membership=self.target_membership)
         self.assertEqual(history.old_status, Membership.Status.ACTIVE)
         self.assertEqual(history.new_status, Membership.Status.INACTIVE)
         self.assertEqual(history.changed_by, self.admin_membership)
@@ -317,9 +311,7 @@ class MembershipStatusServiceTests(TestCase):
             Membership.Status.ACTIVE,
         )
 
-        history = MembershipStatusHistory.objects.get(
-            membership=self.target_membership
-        )
+        history = MembershipStatusHistory.objects.get(membership=self.target_membership)
         self.assertEqual(history.old_status, Membership.Status.LEAVER)
         self.assertEqual(history.new_status, Membership.Status.ACTIVE)
         self.assertEqual(history.changed_by, self.admin_membership)
@@ -370,6 +362,7 @@ class MembershipStatusServiceTests(TestCase):
                 reason="   ",
             )
 
+
 class MembershipRoleServiceTests(TestCase):
     def setUp(self):
         user_model = get_user_model()
@@ -387,12 +380,8 @@ class MembershipRoleServiceTests(TestCase):
             password="test-password-123",
         )
 
-        self.organization = Organization.objects.create(
-            name="Role Test Organization"
-        )
-        self.other_organization = Organization.objects.create(
-            name="Other Role Organization"
-        )
+        self.organization = Organization.objects.create(name="Role Test Organization")
+        self.other_organization = Organization.objects.create(name="Other Role Organization")
 
         self.admin_membership = Membership.objects.create(
             user=self.admin_user,
@@ -426,9 +415,7 @@ class MembershipRoleServiceTests(TestCase):
             Membership.Role.AUDITOR,
         )
 
-        history = MembershipRoleHistory.objects.get(
-            membership=self.target_membership
-        )
+        history = MembershipRoleHistory.objects.get(membership=self.target_membership)
         self.assertEqual(history.old_role, Membership.Role.VIEWER)
         self.assertEqual(history.new_role, Membership.Role.AUDITOR)
         self.assertEqual(history.changed_by, self.admin_membership)
@@ -575,6 +562,7 @@ class MembershipRoleServiceTests(TestCase):
 
         self.assertEqual(MembershipRoleHistory.objects.count(), 0)
 
+
 class OrganizationCreationServiceTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
@@ -630,11 +618,7 @@ class OrganizationCreationServiceTests(TestCase):
                     admin_user=admin_user,
                 )
 
-        self.assertFalse(
-            Organization.objects.filter(
-                name="Rollback Organization"
-            ).exists()
-        )
+        self.assertFalse(Organization.objects.filter(name="Rollback Organization").exists())
 
     def test_inactive_user_cannot_become_initial_admin(self):
         inactive_user = get_user_model().objects.create_user(
@@ -650,11 +634,7 @@ class OrganizationCreationServiceTests(TestCase):
                 admin_user=inactive_user,
             )
 
-        self.assertFalse(
-            Organization.objects.filter(
-                name="Invalid Organization"
-            ).exists()
-        )
+        self.assertFalse(Organization.objects.filter(name="Invalid Organization").exists())
 
     def test_none_user_cannot_become_initial_admin(self):
         with self.assertRaises(ValidationError):
