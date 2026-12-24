@@ -103,7 +103,7 @@ django-q2 with the ORM broker (`Q_CLUSTER`: name `opengrc`, `orm` `default`, `ti
 
 - Tasks receive the organization id explicitly; they never rely on a request.
 - Reminders are emailed to mailpit.
-- AI calls are queued and retried here. Details: TBD (AI owner).
+- AI calls are queued and retried here. `ai.tasks.enqueue_ai_feature` queues `ai.tasks.run_ai_feature` through django-q2 with the organization, project and requesting user ids as explicit plain data. The worker calls the matching service with `persist=True`, which writes the `AIRun` and proposed `AISuggestion` rows, and returns a JSON-serialisable summary (run id, status, payload, warnings, suggestion ids). `GroqClient.complete` retries transient Groq errors (408, 409, 429, 5xx, connection and timeout errors) up to 4 attempts, honouring `retry-after` or backing off; when retries are exhausted the run is marked failed with its error and raw output, and the q2 task fails. django-q2's `timeout`/`retry` settings cover workers that stop acknowledging a queued task.
 
 ## AI layer
 
@@ -111,7 +111,7 @@ Rules from the brief (Decided): AI only suggests; a human accepts or edits befor
 
 Proposed: AI suggestions are stored in the run log and become domain records only after human acceptance. Answer keys live where only the scorer reads them (`ai/eval/answer_keys/`).
 
-How a draft is created, shown, accepted and logged: TBD (AI owner). One page per feature in `docs/ai/`.
+How a draft is created, shown, accepted and logged: a view checks `can(request, action)` and calls a service directly (or enqueues it with `ai.tasks.enqueue_ai_feature`). The service creates an `AIRun` with status `queued`, saves the model, prompt version and input hash, builds the prompt from the project type's labels and scales, and calls Groq (features 1-6) or the local embedder (feature 7). Pydantic validates the reply and the deterministic safety checks in `ai/safety.py` clean or reject it; retries are attempted for invalid replies and transient Groq errors. The run becomes `succeeded` or `failed` (with error, raw output and latency), and proposed `AISuggestion` rows store each draft item in `payload`. The screen shows the draft and any warnings; a human may edit it and accept or reject it. `ai.services.edit_suggestion` records `edited_payload`, `edited_by_id` and `edited_at` while keeping the original AI `payload`; `ai.services.decide_suggestion` records `state`, `decided_by_id` and `decided_at`; only after acceptance does the backend save the domain record, under the permission of the action it creates. The AI run log is read scoped by organization/project and shows every run and decision. One page per feature in `docs/ai/`; AI has no URLs yet (ADR 0001 D8).
 
 ## Data and seeding
 
