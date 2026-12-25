@@ -9,6 +9,19 @@ from apps.accounts.models import (
 )
 
 
+def _lock_memberships(*membership_ids):
+    """Lock membership rows in deterministic primary-key order."""
+    locked_memberships = {}
+
+    for membership_id in sorted(set(membership_ids)):
+        membership = Membership.objects.select_for_update().filter(pk=membership_id).first()
+
+        if membership is not None:
+            locked_memberships[membership_id] = membership
+
+    return locked_memberships
+
+
 @transaction.atomic
 def create_organization_with_admin(*, name, admin_user):
     if not name or not name.strip():
@@ -45,22 +58,21 @@ def change_membership_status(
         flat=True,
     ).get(pk=target_membership.pk)
 
+    actor_org_id = Membership.objects.values_list(
+        "organization_id",
+        flat=True,
+    ).get(pk=actor_membership.pk)
+
+    if actor_org_id != target_org_id:
+        raise PermissionDenied("You cannot modify membership in another organization.")
+
     Organization.objects.select_for_update().get(pk=target_org_id)
 
     # Lock and retrieve fresh records from the database.
-    membership_ids = sorted(
-        [
-            actor_membership.pk,
-            target_membership.pk,
-        ]
+    locked_memberships = _lock_memberships(
+        actor_membership.pk,
+        target_membership.pk,
     )
-
-    locked_memberships = {
-        membership.pk: membership
-        for membership in Membership.objects.select_for_update()
-        .filter(pk__in=membership_ids)
-        .order_by("pk")
-    }
 
     actor = locked_memberships.get(actor_membership.pk)
     target = locked_memberships.get(target_membership.pk)
@@ -135,21 +147,20 @@ def rehire_membership(
         flat=True,
     ).get(pk=target_membership.pk)
 
+    actor_org_id = Membership.objects.values_list(
+        "organization_id",
+        flat=True,
+    ).get(pk=actor_membership.pk)
+
+    if actor_org_id != target_org_id:
+        raise PermissionDenied("You cannot modify membership in another organization.")
+
     Organization.objects.select_for_update().get(pk=target_org_id)
 
-    membership_ids = sorted(
-        [
-            actor_membership.pk,
-            target_membership.pk,
-        ]
+    locked_memberships = _lock_memberships(
+        actor_membership.pk,
+        target_membership.pk,
     )
-
-    locked_memberships = {
-        membership.pk: membership
-        for membership in Membership.objects.select_for_update()
-        .filter(pk__in=membership_ids)
-        .order_by("pk")
-    }
 
     actor = locked_memberships.get(actor_membership.pk)
     target = locked_memberships.get(target_membership.pk)
@@ -198,22 +209,21 @@ def change_membership_role(
         flat=True,
     ).get(pk=target_membership.pk)
 
+    actor_org_id = Membership.objects.values_list(
+        "organization_id",
+        flat=True,
+    ).get(pk=actor_membership.pk)
+
+    if actor_org_id != target_org_id:
+        raise PermissionDenied("You cannot modify membership in another organization.")
+
     Organization.objects.select_for_update().get(pk=target_org_id)
 
     # Lock and retrieve fresh records from the database.
-    membership_ids = sorted(
-        [
-            actor_membership.pk,
-            target_membership.pk,
-        ]
+    locked_memberships = _lock_memberships(
+        actor_membership.pk,
+        target_membership.pk,
     )
-
-    locked_memberships = {
-        membership.pk: membership
-        for membership in Membership.objects.select_for_update()
-        .filter(pk__in=membership_ids)
-        .order_by("pk")
-    }
 
     actor = locked_memberships.get(actor_membership.pk)
     target = locked_memberships.get(target_membership.pk)
