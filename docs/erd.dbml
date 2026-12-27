@@ -23,9 +23,9 @@ Enum membership_role {
 }
 
 Enum membership_status {
-  active
-  inactive
-  leaver
+  ACTIVE
+  INACTIVE
+  LEAVER
 }
 
 Enum project_status {
@@ -129,24 +129,31 @@ Enum suggestion_state {
 
 Table organizations {
   id bigint [pk, increment]
-  name varchar [not null]
-  slug varchar [not null, unique]
+  name varchar(255) [not null, note: 'Trimmed before saving. Unique ignoring case and surrounding whitespace.']
   created_at timestamptz [not null]
-  Note: '[DECIDED] The tenant. Every top-level audit record belongs to one organization.'
+  updated_at timestamptz [not null]
+
+  indexes {
+    (`lower(trim(name))`) [unique, name: 'uniq_organization_name_ci']
+  }
+
+  Note: '[DECIDED] The tenant. Every top-level audit record belongs to one organization. Organization names are unique after trimming whitespace and ignoring case.'
 }
 
 Table users {
   id bigint [pk, increment]
-  email varchar [not null, unique]
-  username varchar [not null, unique]
-  first_name varchar
-  last_name varchar
-  password varchar [not null]
-  is_active boolean [not null, default: true]
-  is_staff boolean [not null, default: false]
+  password varchar(128) [not null]
+  last_login timestamptz [null]
   is_superuser boolean [not null, default: false, note: 'Platform admin only. The app never reads this flag.']
+  username varchar(150) [not null, unique]
+  first_name varchar(150) [not null]
+  last_name varchar(150) [not null]
+  email varchar(254) [not null, note: 'Django AbstractUser does not enforce email uniqueness by default.']
+  is_staff boolean [not null, default: false]
+  is_active boolean [not null, default: true]
   date_joined timestamptz [not null]
-  Note: '[DECIDED] Global user (Django AbstractUser). No role or organization here. Users are never deleted.'
+
+  Note: '[DECIDED] Global Django AbstractUser. No role or organization here. Email is not unique by default. Users are never deleted.'
 }
 
 Table memberships {
@@ -154,23 +161,39 @@ Table memberships {
   user_id bigint [not null]
   organization_id bigint [not null]
   role membership_role [not null]
-  status membership_status [not null, default: 'active', note: 'Only active grants access. leaver is terminal; only an Admin can reverse it (rehire).']
+  status membership_status [not null, default: 'ACTIVE', note: 'Only ACTIVE grants access. LEAVER is terminal through normal status changes; only an Admin can reverse it through the rehire service.']
   created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
   indexes {
-    (user_id, organization_id) [unique, name: 'uq_membership_user_org']
+    (user_id, organization_id) [unique, name: 'unique_user_organization_membership']
   }
-  Note: '[DECIDED] One role per user per organization. A user may have several memberships. At least one active Admin must remain per organization (our choice).'
+
+  Note: '[DECIDED] One role per user per organization. A user may have several memberships. At least one ACTIVE Admin must remain per organization.'
 }
 
-Table membership_status_events {
+Table membership_status_history {
   id bigint [pk, increment]
   membership_id bigint [not null]
-  from_status membership_status
-  to_status membership_status [not null]
-  changed_by_id bigint [not null, note: 'membership of the Admin who changed it']
+  old_status membership_status [null, note: 'NULL for the initial history record when the organization is created.']
+  new_status membership_status [not null]
+  changed_by_id bigint [not null, note: 'Membership of the Admin who made the change. For initial organization creation, this is the newly created Admin membership itself.']
   reason text [not null]
   created_at timestamptz [not null]
-  Note: '[DECIDED] Every status change records who, when and why.'
+
+  Note: '[DECIDED] Every status change records who, when and why. Initial organization creation records old_status NULL, new_status ACTIVE and reason Organization created.'
+}
+
+Table membership_role_history {
+  id bigint [pk, increment]
+  membership_id bigint [not null]
+  old_role membership_role [null, note: 'NULL for the initial history record when the organization is created.']
+  new_role membership_role [not null]
+  changed_by_id bigint [not null, note: 'Membership of the Admin who made the change. For initial organization creation, this is the newly created Admin membership itself.']
+  reason text [not null]
+  created_at timestamptz [not null]
+
+  Note: '[DECIDED] Every role change records who, when and why. Initial organization creation records old_role NULL, new_role admin and reason Organization created.'
 }
 
 Table project_assignments {
@@ -459,8 +482,11 @@ Table ai_suggestions {
 
 Ref: memberships.user_id > users.id
 Ref: memberships.organization_id > organizations.id
-Ref: membership_status_events.membership_id > memberships.id
-Ref: membership_status_events.changed_by_id > memberships.id
+Ref: membership_status_history.membership_id > memberships.id
+Ref: membership_status_history.changed_by_id > memberships.id
+
+Ref: membership_role_history.membership_id > memberships.id
+Ref: membership_role_history.changed_by_id > memberships.id
 
 Ref: project_types.organization_id > organizations.id
 Ref: projects.organization_id > organizations.id
@@ -532,7 +558,8 @@ TableGroup tenancy_and_access {
   organizations
   users
   memberships
-  membership_status_events
+  membership_status_history
+  membership_role_history
   project_assignments
 }
 
