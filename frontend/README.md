@@ -1,20 +1,50 @@
 # openGRC frontend demo
 
-This directory contains a standalone, dependency-free UI prototype. Open `index.html` directly in a modern browser, or serve the repository root with any static file server and open `/frontend/`. It demonstrates the workspace shell and portfolio dashboard using synthetic Kestrel Supply Co. data.
+Standalone Next.js App Router frontend for a synthetic internal audit workspace. It has no dependency on Django, API endpoints, a database, or external AI services. Displayed records are fictional and saved in browser local storage.
 
-The dashboard interactions are intentionally limited to navigation, project filtering, mobile navigation, search, theme preview, and clear notices for operations that need backend contracts. The other sidebar destinations are visible navigation examples; they do not claim that those workflows are implemented or connected. No user, project, audit, or AI data is persisted. The demo has no authentication, authorization, tenant switching, API connection, or data uploads.
+## Stack
 
-## Architecture decision
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, Lucide, TanStack Query/Table, React Hook Form, Zod, Recharts, Sonner, Vitest, and React Testing Library. The current screens use typed React state and an isolated mock store; TanStack dependencies are available for service-backed query hooks as feature screens are added.
 
-The repository's [architecture](../docs/architecture.md) and [contribution guide](../CONTRIBUTING.md) specify server-rendered Django templates, HTMX, Bootstrap 5, and no JavaScript build step. They explicitly describe Next.js as a proposed architecture that requires team approval. This prototype therefore does not introduce Next.js, alter Django, or change the project stack. The standalone directory is a reviewable design prototype; production screens should be implemented in the agreed Django frontend once the backend views, template context, and contracts exist.
+## Run locally
 
-## Files
+Use Node.js 20.19 or later in the 20.x line, or Node.js 22.12 or later.
 
-- `index.html`: accessible dashboard markup and navigation shell.
-- `src/styles.css`: responsive light/dark design tokens and component styles.
-- `src/app.js`: small, dependency-free demo interactions.
-- `../docs/frontend/implementation-plan.md`: phased plan and current boundary.
-- `../docs/frontend/api-contracts.md`: confirmed decisions and operations still needing backend confirmation.
-- `../docs/frontend/route-entity-mapping.md`: proposed screen-to-domain mapping.
+```bash
+npm install
+npm run dev
+```
 
-No production metrics are represented. Values, people, projects, dates, activity, and counts on the dashboard are illustrative synthetic content.
+Open http://localhost:3000. Commands: `npm run lint`, `npm run typecheck`, `npm run build`.
+Development builds use `.next-dev`; production builds use `.next`, so running a production build does not replace files used by the development server.
+
+## Demo accounts
+
+Use the account selector at the bottom of the sidebar to preview active synthetic memberships in each organization. Kestrel Supply Co. includes Admin, Project Manager, Auditor, Viewer (inactive), and Business User memberships. Northstar Components provides a second tenant and a dual-organization user. Inactive and leaver memberships cannot enter the workspace. Frontend role previews are demonstrations, not security controls.
+
+## Current features
+
+- Organization switching with project context reset and two tenant datasets.
+- Active demo account and role switching.
+- Role-aware dashboard summaries, connected projects, issues, actions, members, activity, and AI suggestion review.
+- Project search and creation; action lifecycle demonstration; AI decision with original payload preserved.
+- Responsive navigation, tables, charts, keyboard focus, and local reset.
+
+## Mock data and API migration
+
+Domain interfaces and enum values live in `src/lib/domain.ts`; connected synthetic records are seeded there. `src/lib/mock-store.ts` owns browser persistence and can be replaced by API service implementations. Keep UI-facing service signatures and typed domain models stable when changing transport. Move server state to TanStack Query hooks and map Django REST responses through adapters; do not make components depend on storage paths or database serialization. Membership actor references use string `Id` so bigint IDs can be serialized without JavaScript precision loss.
+
+## Folder map
+
+- `src/app/`: Next.js route and global styles.
+- `src/components/workspace.tsx`: workspace state and feature composition.
+- `src/components/layout/`: sidebar and navigation configuration.
+- `src/components/ui/`: reusable presentation components.
+- `src/features/`: dashboard, projects, issues, actions, members, AI review, history, and settings screens. Each feature owns its screen components.
+- `src/lib/domain.ts`: domain models, enums, labels, and synthetic seed.
+- `src/lib/mock-store.ts`: browser-only demo persistence.
+- `src/lib/format.ts`: shared display formatting.
+
+Styles live in `src/app/globals.css`. Screen transitions and hover effects respect the system reduced-motion setting. Run `npm test` for the existing mock data checks, and `npm run lint`, `npm run typecheck`, and `npm run build` before delivery.
+
+The repository-level Django application is untouched by this frontend demo.
