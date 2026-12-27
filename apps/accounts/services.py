@@ -1,5 +1,6 @@
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models.functions import Lower, Trim
 
 from apps.accounts.models import (
     Membership,
@@ -7,6 +8,19 @@ from apps.accounts.models import (
     MembershipStatusHistory,
     Organization,
 )
+
+
+def _get_membership_organization_id(membership, label):
+    if not isinstance(membership, Membership) or membership.pk is None or membership._state.adding:
+        raise ValidationError(f"{label} membership must be a saved Membership.")
+
+    try:
+        return Membership.objects.values_list(
+            "organization_id",
+            flat=True,
+        ).get(pk=membership.pk)
+    except Membership.DoesNotExist as exc:
+        raise ValidationError(f"{label} membership does not exist.") from exc
 
 
 def _lock_memberships(*membership_ids):
@@ -30,15 +44,48 @@ def create_organization_with_admin(*, name, admin_user):
     if not admin_user or not admin_user.is_active:
         raise ValidationError("An active user is required.")
 
-    organization = Organization.objects.create(
-        name=name.strip(),
+    normalized_name = name.strip()
+
+    duplicate_exists = (
+        Organization.objects.annotate(
+            normalized_name=Lower(Trim("name")),
+        )
+        .filter(normalized_name=normalized_name.lower())
+        .exists()
     )
+
+    if duplicate_exists:
+        raise ValidationError("An organization with this name already exists.")
+
+    try:
+        with transaction.atomic():
+            organization = Organization.objects.create(
+                name=normalized_name,
+            )
+    except IntegrityError as exc:
+        raise ValidationError("An organization with this name already exists.") from exc
 
     admin_membership = Membership.objects.create(
         user=admin_user,
         organization=organization,
         role=Membership.Role.ADMIN,
         status=Membership.Status.ACTIVE,
+    )
+
+    MembershipStatusHistory.objects.create(
+        membership=admin_membership,
+        old_status=None,
+        new_status=Membership.Status.ACTIVE,
+        changed_by=admin_membership,
+        reason="Organization created",
+    )
+
+    MembershipRoleHistory.objects.create(
+        membership=admin_membership,
+        old_role=None,
+        new_role=Membership.Role.ADMIN,
+        changed_by=admin_membership,
+        reason="Organization created",
     )
 
     return organization, admin_membership
@@ -53,15 +100,15 @@ def change_membership_status(
     reason,
 ):
     # Serialize membership changes within this organization.
-    target_org_id = Membership.objects.values_list(
-        "organization_id",
-        flat=True,
-    ).get(pk=target_membership.pk)
+    target_org_id = _get_membership_organization_id(
+        target_membership,
+        "Target",
+    )
 
-    actor_org_id = Membership.objects.values_list(
-        "organization_id",
-        flat=True,
-    ).get(pk=actor_membership.pk)
+    actor_org_id = _get_membership_organization_id(
+        actor_membership,
+        "Actor",
+    )
 
     if actor_org_id != target_org_id:
         raise PermissionDenied("You cannot modify membership in another organization.")
@@ -80,6 +127,9 @@ def change_membership_status(
     if actor is None or target is None:
         raise ValidationError("Actor or target membership does not exist.")
 
+    if not actor.user.is_active:
+        raise PermissionDenied("Inactive user accounts cannot perform membership changes.")
+
     # The actor must be an active Admin.
     if actor.status != Membership.Status.ACTIVE or actor.role != Membership.Role.ADMIN:
         raise PermissionDenied("Only an active Admin can change membership status.")
@@ -92,9 +142,16 @@ def change_membership_status(
     if target.status == Membership.Status.LEAVER:
         raise ValidationError("A LEAVER membership requires an explicit rehire.")
 
+    if target.status not in (
+        Membership.Status.ACTIVE,
+        Membership.Status.INACTIVE,
+    ):
+        raise ValidationError("Invalid current membership status.")
+
     if new_status not in (
         Membership.Status.ACTIVE,
         Membership.Status.INACTIVE,
+        Membership.Status.LEAVER,
     ):
         raise ValidationError("Invalid status transition.")
 
@@ -142,15 +199,15 @@ def rehire_membership(
     reason,
 ):
     # Lock the organization first.
-    target_org_id = Membership.objects.values_list(
-        "organization_id",
-        flat=True,
-    ).get(pk=target_membership.pk)
+    target_org_id = _get_membership_organization_id(
+        target_membership,
+        "Target",
+    )
 
-    actor_org_id = Membership.objects.values_list(
-        "organization_id",
-        flat=True,
-    ).get(pk=actor_membership.pk)
+    actor_org_id = _get_membership_organization_id(
+        actor_membership,
+        "Actor",
+    )
 
     if actor_org_id != target_org_id:
         raise PermissionDenied("You cannot modify membership in another organization.")
@@ -167,6 +224,9 @@ def rehire_membership(
 
     if actor is None or target is None:
         raise ValidationError("Actor or target membership does not exist.")
+
+    if not actor.user.is_active:
+        raise PermissionDenied("Inactive user accounts cannot perform membership changes.")
 
     if actor.status != Membership.Status.ACTIVE or actor.role != Membership.Role.ADMIN:
         raise PermissionDenied("Only an active Admin can rehire a membership.")
@@ -204,15 +264,15 @@ def change_membership_role(
     reason,
 ):
     # Serialize membership changes within this organization.
-    target_org_id = Membership.objects.values_list(
-        "organization_id",
-        flat=True,
-    ).get(pk=target_membership.pk)
+    target_org_id = _get_membership_organization_id(
+        target_membership,
+        "Target",
+    )
 
-    actor_org_id = Membership.objects.values_list(
-        "organization_id",
-        flat=True,
-    ).get(pk=actor_membership.pk)
+    actor_org_id = _get_membership_organization_id(
+        actor_membership,
+        "Actor",
+    )
 
     if actor_org_id != target_org_id:
         raise PermissionDenied("You cannot modify membership in another organization.")
@@ -230,6 +290,9 @@ def change_membership_role(
 
     if actor is None or target is None:
         raise ValidationError("Actor or target membership does not exist.")
+
+    if not actor.user.is_active:
+        raise PermissionDenied("Inactive user accounts cannot perform membership changes.")
 
     # The actor must be an active Admin.
     if actor.status != Membership.Status.ACTIVE or actor.role != Membership.Role.ADMIN:

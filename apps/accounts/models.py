@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.db.models.functions import Lower, Trim
 
 
 class User(AbstractUser):
@@ -15,6 +16,14 @@ class Organization(models.Model):
     name = models.CharField(max_length=255)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                Lower(Trim("name")),
+                name="uniq_organization_name_ci",
+            ),
+        ]
 
     def __str__(self):
         return self.name
@@ -80,6 +89,8 @@ class MembershipStatusHistory(models.Model):
     old_status = models.CharField(
         max_length=10,
         choices=Membership.Status.choices,
+        null=True,
+        blank=True,
     )
     new_status = models.CharField(
         max_length=10,
@@ -108,6 +119,8 @@ class MembershipRoleHistory(models.Model):
     old_role = models.CharField(
         max_length=30,
         choices=Membership.Role.choices,
+        null=True,
+        blank=True,
     )
     new_role = models.CharField(
         max_length=30,
