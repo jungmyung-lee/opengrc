@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101b32">
+    <meta name="description" content="openGRC synthetic frontend demonstration">
+    <title>openGRC · Audit workspace</title>
+    <link rel="stylesheet" href="./src/styles.css">
+    <script type="module" src="./src/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <a class="brand" href="#dashboard" aria-label="openGRC dashboard">
+          <span class="brand-mark" aria-hidden="true">g</span><span>open<span class="brand-light">GRC</span></span>
+        </a>
+        <button class="org-switch" type="button" aria-label="Organization, Kestrel Supply Co.">
+          <span class="org-avatar">K</span><span class="org-copy"><b>Kestrel Supply Co.</b><small>Demo organization</small></span><span class="chevron">⌄</span>
+        </button>
+        <div class="nav-scroll">
+          <div class="nav-group"><p class="nav-label">WORKSPACE</p>
+            <a class="nav-item active" href="#dashboard" data-route="dashboard"><span class="nav-icon">▦</span>Dashboard</a>
+            <a class="nav-item" href="#my-work" data-route="my-work"><span class="nav-icon">◷</span>My work <span class="nav-count">4</span></a>
+            <a class="nav-item" href="#projects" data-route="projects"><span class="nav-icon">▤</span>Projects</a>
+            <a class="nav-item" href="#issues" data-route="issues"><span class="nav-icon">⚑</span>Issues <span class="nav-count">8</span></a>
+            <a class="nav-item" href="#actions" data-route="actions"><span class="nav-icon">✓</span>Actions</a>
+          </div>
+          <div class="nav-group"><p class="nav-label">AUDIT OPERATIONS</p>
+            <a class="nav-item" href="#matrix" data-route="matrix"><span class="nav-icon">⊞</span>Risk &amp; control matrix</a>
+            <a class="nav-item" href="#testing" data-route="testing"><span class="nav-icon">◉</span>Control testing</a>
+            <a class="nav-item" href="#data-checks" data-route="data-checks"><span class="nav-icon">⌁</span>Data checks</a>
+            <a class="nav-item" href="#evidence" data-route="evidence"><span class="nav-icon">▧</span>Evidence</a>
+            <a class="nav-item" href="#reports" data-route="reports"><span class="nav-icon">▣</span>Reports</a>
+          </div>
+          <div class="nav-group"><p class="nav-label">AI ASSISTANCE</p>
+            <a class="nav-item" href="#suggestions" data-route="suggestions"><span class="nav-icon">✧</span>Suggestions</a>
+            <a class="nav-item" href="#ai-runs" data-route="ai-runs"><span class="nav-icon">≋</span>AI run log</a>
+          </div>
+          <div class="nav-group"><p class="nav-label">ADMINISTRATION</p>
+            <a class="nav-item" href="#administration" data-route="administration"><span class="nav-icon">⚙</span>Organization</a>
+            <a class="nav-item" href="#members" data-route="members"><span class="nav-icon">♙</span>Members</a>
+            <a class="nav-item" href="#history" data-route="history"><span class="nav-icon">◴</span>Audit history</a>
+          </div>
+        </div>
+        <div class="sidebar-bottom"><a class="sidebar-help" href="../docs/user-guide.md"><span class="help-icon">?</span><span><b>Need a hand?</b><small>Read the user guide</small></span><span class="arrow">↗</span></a>
+          <button class="profile" type="button"><span class="avatar">AM</span><span class="profile-copy"><b>Alex Morgan</b><small>Project Manager</small></span><span class="more">···</span></button>
+        </div>
+      </aside>
+
+      <section class="workspace">
+        <header class="topbar">
+          <button class="icon-button menu-button" id="menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+          <div class="breadcrumbs"><span>Workspace</span><span class="crumb-sep">/</span><b id="crumb-current">Dashboard</b></div>
+          <div class="topbar-actions"><button class="search-trigger" id="search-trigger" aria-label="Search workspace"><span>⌕</span> Search anything <kbd>⌘ K</kbd></button><button class="icon-button notification-button" aria-label="Notifications"><span>♧</span><i></i></button><button class="theme-button" id="theme-toggle" aria-label="Toggle dark theme">◐</button></div>
+        </header>
+        <main id="main" tabindex="-1">
+          <div class="demo-banner"><span class="demo-dot"></span><b>DEMO WORKSPACE</b><span>Sample data for Kestrel Supply Co. · No live backend connected</span><a href="../docs/frontend/README.md">Integration notes ↗</a></div>
+          <div class="page-wrap">
+            <div class="page-heading"><div><div class="eyebrow">FRIDAY, 24 OCTOBER 2025 <span class="eyebrow-dot">·</span> FY25 Q3</div><h1 id="page-title">Good morning, Alex <span class="wave">✳</span></h1><p class="page-subtitle" id="page-subtitle">Here’s what’s moving across your audit portfolio.</p></div><div class="heading-actions"><button class="button secondary" id="export-button"><span>⇩</span> Export overview</button><button class="button primary" data-action="new-project"><span>＋</span> New project</button></div></div>
+
+            <div id="dashboard-content">
+            <div class="project-context"><span class="context-icon">▤</span><div><small>ACTIVE PROJECT</small><b>FY25 Procurement &amp; Payables Review</b></div><span class="status-pill status-blue">Fieldwork</span><span class="context-divider"></span><span class="context-meta">12 Mar – 30 Jun 2025</span><button class="context-open" data-route-link="projects" aria-label="Open project">↗</button></div>
+
+            <section class="stats-grid" aria-label="Audit portfolio summary">
+              <article class="stat-card"><div class="stat-top"><span>Accessible projects</span><span class="stat-icon indigo">▤</span></div><strong>12</strong><div class="stat-foot"><span class="mini-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span>Across your portfolio</span></div></article>
+              <article class="stat-card"><div class="stat-top"><span>Active audits</span><span class="stat-icon blue">◷</span></div><strong>8</strong><div class="stat-foot"><span class="status-dot dot-blue"></span><span>3 in fieldwork <span class="foot-sep">·</span> 2 reporting</span></div></article>
+              <article class="stat-card"><div class="stat-top"><span>Pending test sign-offs</span><span class="stat-icon amber">◉</span></div><strong>6</strong><div class="stat-foot"><span class="status-dot dot-amber"></span><span>Oldest waiting 3 days</span></div></article>
+              <article class="stat-card"><div class="stat-top"><span>Open issues</span><span class="stat-icon rose">⚑</span></div><strong>8</strong><div class="stat-foot"><span class="status-dot dot-rose"></span><span>2 high severity</span></div></article>
+            </section>
+
+            <div class="content-grid">
+              <section class="panel portfolio-panel"><div class="panel-heading"><div><h2>Audit portfolio</h2><p>Progress across your active projects</p></div><button class="text-link" data-route-link="projects">View all projects <span>→</span></button></div>
+                <div class="table-tools"><label class="table-search"><span>⌕</span><input id="project-filter" type="search" placeholder="Search projects" aria-label="Search projects"></label><button class="filter-button" id="status-filter">All statuses <span>⌄</span></button><button class="icon-button small" aria-label="More table options">⋯</button></div>
+                <div class="table-scroll"><table><thead><tr><th>PROJECT <span>↕</span></th><th>OWNER</th><th>STATUS</th><th>PROGRESS</th><th>DUE DATE <span>↕</span></th><th></th></tr></thead><tbody id="project-rows" aria-live="polite"></tbody></table></div><div class="table-footer"><span>Showing <b id="row-count">0</b> of 12 projects</span><div><button class="pagination-button" disabled aria-label="Previous page">‹</button><button class="pagination-button current">1</button><button class="pagination-button">2</button><button class="pagination-button">3</button><button class="pagination-button" aria-label="Next page">›</button></div></div>
+              </section>
+
+              <aside class="right-column"><section class="panel work-panel"><div class="panel-heading"><div><h2>My work</h2><p>Your next steps, all in one place</p></div><button class="round-arrow" data-route-link="my-work" aria-label="View my work">→</button></div><div class="work-summary"><span><i class="status-dot dot-rose"></i> 2 overdue</span><span><i class="status-dot dot-amber"></i> 2 due soon</span></div><div class="work-list">
+                <button class="work-item" data-route-link="actions"><span class="work-type type-issue">⚑</span><span class="work-copy"><b>Review duplicate payment finding</b><small>Procurement &amp; Payables <span>·</span> Issue review</small></span><span class="due-tag overdue">2d overdue</span></button>
+                <button class="work-item" data-route-link="testing"><span class="work-type type-test">◉</span><span class="work-copy"><b>Sign off AP-CTL-04 test</b><small>Procurement &amp; Payables <span>·</span> Test review</small></span><span class="due-tag">Today</span></button>
+                <button class="work-item" data-route-link="actions"><span class="work-type type-action">✓</span><span class="work-copy"><b>Verify access recertification fix</b><small>Access &amp; Identity <span>·</span> Remediation</small></span><span class="due-tag soon">Tomorrow</span></button>
+                <button class="work-item" data-route-link="reports"><span class="work-type type-report">▣</span><span class="work-copy"><b>Review executive summary</b><small>Vendor Management <span>·</span> Report</small></span><span class="due-tag soon">28 Oct</span></button>
+              </div><button class="work-all" data-route-link="my-work">Go to My Work <span>→</span></button></section>
+
+              <section class="panel activity-panel"><div class="panel-heading"><div><h2>Recent activity</h2><p>Latest updates across your projects</p></div><button class="text-link" data-route-link="history">View history <span>→</span></button></div><div class="activity-list">
+                <div class="activity-item"><span class="activity-avatar av-blue">JL</span><span><b>Jordan Lee</b> submitted a control test <small>Vendor Management <span>·</span> 24 min ago</small></span><i class="activity-mark mark-blue">↗</i></div>
+                <div class="activity-item"><span class="activity-avatar av-green">RP</span><span><b>Riley Park</b> added evidence to an action <small>Treasury Operations <span>·</span> 1 hr ago</small></span><i class="activity-mark mark-green">＋</i></div>
+                <div class="activity-item"><span class="activity-avatar av-peach">SK</span><span><b>Sam Kim</b> updated project scope <small>Access &amp; Identity Review <span>·</span> 3 hrs ago</small></span><i class="activity-mark mark-amber">✎</i></div>
+              </div></section></aside>
+            </div>
+            </div>
+            <section class="feature-pending" id="feature-pending" hidden aria-live="polite"><div class="pending-icon">◷</div><p class="pending-label">FRONTEND DEMO</p><h2 id="pending-title">Feature area</h2><p>This destination is not connected yet. The backend has not published the view or data contract required for this workflow.</p><button class="button secondary" data-route-link="dashboard">← Back to dashboard</button><a href="../docs/frontend/api-contracts.md">Review integration dependencies ↗</a></section>
+            <footer class="page-foot"><span>openGRC <b>·</b> Frontend demo</span><span>Keyboard shortcut <kbd>⌘ K</kbd> to search</span></footer>
+          </div>
+        </main>
+      </section>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="search-dialog" id="search-dialog" aria-label="Search workspace"><form method="dialog"><label><span>⌕</span><input id="global-search" type="search" placeholder="Search pages and projects…" autocomplete="off"><kbd>ESC</kbd></label><div class="search-results" id="search-results"><p>QUICK LINKS</p><button value="dashboard">▦ Dashboard <kbd>↵</kbd></button><button value="projects">▤ Projects <kbd>↵</kbd></button><button value="matrix">⊞ Risk &amp; control matrix <kbd>↵</kbd></button><button value="testing">◉ Control testing <kbd>↵</kbd></button><button value="issues">⚑ Issues <kbd>↵</kbd></button><button value="actions">✓ Actions <kbd>↵</kbd></button></div></form></dialog>
+    <div class="scrim" id="scrim"></div>
+  </body>
+</html>
