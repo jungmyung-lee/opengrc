@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Organization | OpenGRC</title>
+</head>
+<body>
+    <main>
+        <h1>{{ organization.name }}</h1>
+
+        <p>Welcome, {{ request.user.username }}.</p>
+
+        <p>Your role: {{ membership.get_role_display }}</p>
+
+        <form method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}
+            <button type="submit">Logout</button>
+        </form>
+    </main>
+</body>
+</html>
