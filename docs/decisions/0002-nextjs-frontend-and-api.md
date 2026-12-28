@@ -24,7 +24,7 @@ The browser UI is a Next.js app with shadcn/ui, in `frontend/`. Django templates
 ### D3. Sign-in uses the Django session cookie, through a same-origin proxy (Proposed)
 
 - Next.js forwards `/api/*` to the `web` service, so the browser talks to one origin. No CORS, and the cookie stays `HttpOnly`.
-- CSRF: Django's cookie plus the `X-CSRFToken` header on unsafe requests.
+- CSRF: the session cookie is `HttpOnly`, so JavaScript never reads it. The CSRF cookie is not `HttpOnly`: the client reads that cookie and sends the same value as the `X-CSRFToken` header on unsafe requests, and Django checks the two match. The API client must implement this header; it cannot rely on the session cookie alone.
 - Endpoints: login, logout, `GET /api/me/` (user, memberships, active organization, role), switch organization.
 - Why not tokens (for example JWT): they add storage, refresh and revocation work, and the active organization already lives in the session (ADR 0001, architecture "Active organization"). Both approaches re-check the membership on every request, so a user set to `inactive` or `leaver` loses access at once either way.
 

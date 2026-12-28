@@ -18,8 +18,11 @@ docker compose run --rm web python manage.py seed_demo --seed 42   # or: make se
 
 | What | URL |
 |---|---|
-| App | http://localhost:8000 |
+| App (Django today; the Next.js frontend will be a separate service) | http://localhost:8000 |
 | Test inbox (Mailpit) | http://localhost:8025 |
+
+Port 8000 is the Django app for now. Once the Next.js frontend lands it runs as a separate service
+on its own port, and Django stays the API behind it.
 
 `docker compose up` starts the database, runs the migrations once, then starts the web server and the
 background worker (django-q2). The worker does not auto-reload: after changing task code run
