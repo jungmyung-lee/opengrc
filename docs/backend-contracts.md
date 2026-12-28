@@ -37,6 +37,7 @@ Use the shared decorator for organization-protected views:
 ```python
 from apps.accounts.decorators import organization_required
 
+
 @organization_required
 def project_list(request):
     organization = request.organization
