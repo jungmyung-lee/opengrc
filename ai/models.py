@@ -2,20 +2,29 @@ from django.db import models
 from django.utils import timezone
 
 from ai.enums import AIFeature, AIRunStatus, SuggestionState
+from apps.accounts.models import Membership, Organization
 
 
 class AIRun(models.Model):
     """Log of every AI feature invocation.
 
-    The organization, project and actor columns hold integer ids until the
-    accounts and audits apps define their models. Every read must still be
-    scoped by the caller to the active organization and assignment.
+    Organization and actor columns are foreign keys. The project column holds
+    an integer id until the audits app defines its model. Every read must
+    still be scoped by the caller to the active organization and assignment.
     """
 
-    organization_id = models.BigIntegerField(db_index=True)
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.PROTECT,
+        related_name="ai_runs",
+    )
     project_id = models.BigIntegerField(null=True, blank=True, db_index=True)
     feature = models.CharField(max_length=40, choices=AIFeature.choices)
-    requested_by_id = models.BigIntegerField(db_index=True)
+    requested_by = models.ForeignKey(
+        Membership,
+        on_delete=models.PROTECT,
+        related_name="requested_ai_runs",
+    )
     status = models.CharField(
         max_length=20, choices=AIRunStatus.choices, default=AIRunStatus.QUEUED
     )
@@ -30,8 +39,8 @@ class AIRun(models.Model):
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [
-            models.Index(fields=["organization_id", "feature"]),
-            models.Index(fields=["organization_id", "project_id"]),
+            models.Index(fields=["organization", "feature"]),
+            models.Index(fields=["organization", "project_id"]),
         ]
 
     def __str__(self) -> str:
@@ -43,12 +52,24 @@ class AISuggestion(models.Model):
     kind = models.CharField(max_length=40)
     payload = models.JSONField(help_text="The AI-proposed payload; never overwritten by edits.")
     edited_payload = models.JSONField(null=True, blank=True)
-    edited_by_id = models.BigIntegerField(null=True, blank=True)
+    edited_by = models.ForeignKey(
+        Membership,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="edited_ai_suggestions",
+    )
     edited_at = models.DateTimeField(null=True, blank=True)
     state = models.CharField(
         max_length=20, choices=SuggestionState.choices, default=SuggestionState.PROPOSED
     )
-    decided_by_id = models.BigIntegerField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        Membership,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="decided_ai_suggestions",
+    )
     decided_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

@@ -10,7 +10,7 @@ from ai.services import (
     draft_risks_and_controls,
     draft_test_steps,
 )
-from ai.tests.helpers import FakeAIClient
+from ai.tests.helpers import FakeAIClient, make_membership, make_organization
 
 
 def test_draft_risks_and_controls_cleans_and_builds_suggestions():
@@ -63,6 +63,8 @@ def test_draft_risks_and_controls_cleans_and_builds_suggestions():
 
 @pytest.mark.django_db
 def test_draft_risks_and_controls_persists_risk_and_control_suggestions():
+    organization = make_organization()
+    requester = make_membership(organization)
     client = FakeAIClient(
         [
             {
@@ -82,8 +84,8 @@ def test_draft_risks_and_controls_persists_risk_and_control_suggestions():
     result = draft_risks_and_controls(
         {"objectives": [{"title": "Payments valid"}]},
         client=client,
-        organization_id=1,
-        requested_by_id=2,
+        organization_id=organization.pk,
+        requested_by_id=requester.pk,
     )
     assert [suggestion.kind for suggestion in result.suggestions] == [
         SuggestionKind.RISK,

@@ -6,7 +6,12 @@ from ai.enums import AIFeature, AIRunStatus
 from ai.models import AIRun, AISuggestion
 from ai.schemas import RiskControlInput
 from ai.tasks import enqueue_ai_feature, run_ai_feature
-from ai.tests.helpers import DeterministicEmbedder, FakeAIClient
+from ai.tests.helpers import (
+    DeterministicEmbedder,
+    FakeAIClient,
+    make_membership,
+    make_organization,
+)
 
 
 def test_enqueue_ai_feature_sends_plain_data_and_org_ids(monkeypatch):
@@ -50,6 +55,8 @@ def test_enqueue_ai_feature_rejects_unknown_feature():
 
 @pytest.mark.django_db
 def test_run_ai_feature_persists_run_and_suggestions():
+    organization = make_organization()
+    requester = make_membership(organization)
     client = FakeAIClient(
         [
             {
@@ -69,15 +76,17 @@ def test_run_ai_feature_persists_run_and_suggestions():
     summary = run_ai_feature(
         "risk_control_drafter",
         {"objectives": [{"title": "Payments valid"}]},
-        organization_id=7,
-        requested_by_id=11,
+        organization_id=organization.pk,
+        requested_by_id=requester.pk,
         project_id=3,
         client=client,
     )
     run = AIRun.objects.get(pk=summary["run_id"])
-    assert run.organization_id == 7
+    assert run.organization_id == organization.pk
+    assert run.organization == organization
     assert run.project_id == 3
-    assert run.requested_by_id == 11
+    assert run.requested_by_id == requester.pk
+    assert run.requested_by == requester
     assert run.status == AIRunStatus.SUCCEEDED
     assert summary["feature"] == "risk_control_drafter"
     assert summary["status"] == AIRunStatus.SUCCEEDED
@@ -92,6 +101,8 @@ def test_run_ai_feature_persists_run_and_suggestions():
 
 @pytest.mark.django_db
 def test_run_ai_feature_dispatches_similar_past_issues_to_embedder():
+    organization = make_organization()
+    requester = make_membership(organization)
     embedder = DeterministicEmbedder(
         {
             "duplicate payment": [1.0, 0.0],
@@ -104,11 +115,13 @@ def test_run_ai_feature_dispatches_similar_past_issues_to_embedder():
             "query": "duplicate payment",
             "candidates": [{"issue_id": 5, "title": "old duplicate"}],
         },
-        organization_id=7,
-        requested_by_id=11,
+        organization_id=organization.pk,
+        requested_by_id=requester.pk,
         embedder=embedder,
     )
     run = AIRun.objects.get(pk=summary["run_id"])
+    assert run.organization == organization
+    assert run.requested_by == requester
     assert run.feature == AIFeature.SIMILAR_PAST_ISSUES
     assert run.model == embedder.model_name
     assert run.status == AIRunStatus.SUCCEEDED

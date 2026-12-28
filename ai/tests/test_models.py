@@ -5,19 +5,23 @@ from ai.enums import AIFeature, AIRunStatus, SuggestionKind, SuggestionState
 from ai.models import AIRun, AISuggestion
 from ai.prompts import prompt_version
 from ai.services import decide_suggestion, draft_test_steps, edit_suggestion
-from ai.tests.helpers import FakeAIClient
+from ai.tests.helpers import FakeAIClient, make_membership, make_organization
 
 
 @pytest.mark.django_db
 def test_airun_and_suggestion_defaults_and_str():
+    organization = make_organization()
+    requester = make_membership(organization)
     run = AIRun.objects.create(
-        organization_id=1,
+        organization=organization,
         project_id=2,
         feature=AIFeature.TEST_STEP_DRAFTER,
-        requested_by_id=3,
+        requested_by=requester,
     )
     assert run.status == AIRunStatus.QUEUED
     assert run.model == ""
+    assert run.organization == organization
+    assert run.requested_by == requester
     assert AIRun.objects.count() == 1
     assert str(run).startswith("test_step_drafter #")
 
@@ -31,50 +35,66 @@ def test_airun_and_suggestion_defaults_and_str():
 
 @pytest.mark.django_db
 def test_decide_suggestion_accepts_and_rejects():
+    organization = make_organization()
+    requester = make_membership(organization)
+    first_decider = make_membership(organization)
+    second_decider = make_membership(organization)
     run = AIRun.objects.create(
-        organization_id=1,
+        organization=organization,
         feature=AIFeature.TEST_STEP_DRAFTER,
-        requested_by_id=3,
+        requested_by=requester,
     )
     suggestion = AISuggestion.objects.create(
         run=run, kind=SuggestionKind.TEST_STEP, payload={"steps": ["a"]}
     )
-    accepted = decide_suggestion(suggestion, state="accepted", decided_by_id=9)
+    accepted = decide_suggestion(suggestion, state="accepted", decided_by_id=first_decider.pk)
     assert accepted.state == SuggestionState.ACCEPTED
-    assert accepted.decided_by_id == 9
+    assert accepted.decided_by_id == first_decider.pk
+    assert accepted.decided_by == first_decider
     assert accepted.decided_at is not None
 
-    rejected = decide_suggestion(suggestion.pk, state=SuggestionState.REJECTED, decided_by_id=10)
+    rejected = decide_suggestion(
+        suggestion.pk,
+        state=SuggestionState.REJECTED,
+        decided_by_id=second_decider.pk,
+    )
     assert rejected.state == SuggestionState.REJECTED
+    assert rejected.decided_by_id == second_decider.pk
 
     with pytest.raises(ValueError):
-        decide_suggestion(suggestion, state="proposed", decided_by_id=10)
+        decide_suggestion(suggestion, state="proposed", decided_by_id=second_decider.pk)
 
 
 @pytest.mark.django_db
 def test_edit_suggestion_keeps_original_and_records_editor():
+    organization = make_organization()
+    requester = make_membership(organization)
+    editor = make_membership(organization)
     run = AIRun.objects.create(
-        organization_id=1,
+        organization=organization,
         feature=AIFeature.ISSUE_WRITER,
-        requested_by_id=3,
+        requested_by=requester,
     )
     original = {"title": "AI title", "description": "AI text"}
     suggestion = AISuggestion.objects.create(
         run=run, kind=SuggestionKind.ISSUE_DRAFT, payload=original
     )
-    edited = edit_suggestion(suggestion, {"title": "Human title"}, edited_by_id=9)
+    edited = edit_suggestion(suggestion, {"title": "Human title"}, edited_by_id=editor.pk)
     assert edited.payload == original
     assert edited.edited_payload == {"title": "Human title"}
-    assert edited.edited_by_id == 9
+    assert edited.edited_by_id == editor.pk
+    assert edited.edited_by == editor
     assert edited.edited_at is not None
     assert edited.state == SuggestionState.PROPOSED
-    decide_suggestion(edited, state="accepted", decided_by_id=9)
+    decide_suggestion(edited, state="accepted", decided_by_id=editor.pk)
     with pytest.raises(ValueError):
-        edit_suggestion(edited, {"title": "Too late"}, edited_by_id=9)
+        edit_suggestion(edited, {"title": "Too late"}, edited_by_id=editor.pk)
 
 
 @pytest.mark.django_db
 def test_service_persists_successful_run_and_suggestion():
+    organization = make_organization()
+    requester = make_membership(organization)
     response = {
         "steps": ["Select payments and compare the approval date with the paid date."],
         "attributes": [
@@ -93,15 +113,17 @@ def test_service_persists_successful_run_and_suggestion():
             "labels": {"control": "Control"},
         },
         client=client,
-        organization_id=7,
-        requested_by_id=2,
+        organization_id=organization.pk,
+        requested_by_id=requester.pk,
         project_id=5,
     )
     run = AIRun.objects.get()
     assert run.status == AIRunStatus.SUCCEEDED
-    assert run.organization_id == 7
+    assert run.organization_id == organization.pk
+    assert run.organization == organization
     assert run.project_id == 5
-    assert run.requested_by_id == 2
+    assert run.requested_by_id == requester.pk
+    assert run.requested_by == requester
     assert run.model == "fake-groq-model"
     assert run.prompt_version == prompt_version(AIFeature.TEST_STEP_DRAFTER)
     assert len(run.input_hash) == 64
@@ -116,6 +138,8 @@ def test_service_persists_successful_run_and_suggestion():
 
 @pytest.mark.django_db
 def test_service_persists_failed_run_and_does_not_create_suggestion():
+    organization = make_organization()
+    requester = make_membership(organization)
     client = FakeAIClient(["not json", "still not json"])
     with pytest.raises(AISchemaError):
         draft_test_steps(
@@ -123,8 +147,8 @@ def test_service_persists_failed_run_and_does_not_create_suggestion():
                 "control": {"reference": "C-04", "title": "Three-way match"},
             },
             client=client,
-            organization_id=7,
-            requested_by_id=2,
+            organization_id=organization.pk,
+            requested_by_id=requester.pk,
         )
     run = AIRun.objects.get()
     assert run.status == AIRunStatus.FAILED
