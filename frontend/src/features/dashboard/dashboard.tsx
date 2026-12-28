@@ -31,6 +31,7 @@ import { ActionPage } from "@/features/actions/action-page";
 
 export function Dashboard({
     role,
+    members,
     projects,
     issues,
     actions,
@@ -38,6 +39,7 @@ export function Dashboard({
     setPage,
 }: {
     role: Role;
+    members: DemoData["memberships"];
     projects: Project[];
     issues: DemoData["issues"];
     actions: Action[];
@@ -94,7 +96,7 @@ export function Dashboard({
                 <ActionPage
                     actions={actions}
                     issues={issues}
-                    members={[]}
+                    members={members}
                     onUpdate={() =>
                         toast(
                             "Open the action to update its remediation status.",
@@ -146,7 +148,7 @@ export function Dashboard({
                     Gauge,
                 )}
                 {stat(
-                    "Tests awaiting sign-off",
+                    "Tests for review",
                     metrics.submitted,
                     "Ready for independent review",
                     "amber",
@@ -160,157 +162,6 @@ export function Dashboard({
                     ShieldAlert,
                 )}
             </div>
-            <div className="content-grid">
-                <section className="panel portfolio-panel">
-                    <div className="panel-heading">
-                        <div>
-                            <h2>Audit portfolio</h2>
-                            <p>Progress across your current projects</p>
-                        </div>
-                        <button
-                            className="text-link"
-                            onClick={() => setPage("projects")}
-                        >
-                            All projects <ArrowRight size={14} />
-                        </button>
-                    </div>
-                    <div className="table-scroll">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>PROJECT</th>
-                                    <th>OWNER</th>
-                                    <th>STATUS</th>
-                                    <th>PROGRESS</th>
-                                    <th>END DATE</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {projects.slice(0, 5).map((p) => (
-                                    <tr key={p.id}>
-                                        <td>
-                                            <b className="project-name">
-                                                {p.name}
-                                            </b>
-                                            <small className="cell-sub">
-                                                {p.type}
-                                            </small>
-                                        </td>
-                                        <td>
-                                            {p.ownerId === "m-alex"
-                                                ? "Alex Morgan"
-                                                : "Sam Kim"}
-                                        </td>
-                                        <td>
-                                            <Status value={p.status} />
-                                        </td>
-                                        <td>
-                                            <div className="progress-cell">
-                                                <div className="progress-track">
-                                                    <i
-                                                        style={{
-                                                            width: `${p.progress}%`,
-                                                        }}
-                                                    />
-                                                </div>
-                                                <small>{p.progress}%</small>
-                                            </div>
-                                        </td>
-                                        <td>{shortDate(p.end)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                    <div className="table-footer">
-                        Showing {Math.min(projects.length, 5)} of{" "}
-                        {projects.length} projects
-                        <button onClick={() => setPage("projects")}>
-                            Open portfolio <ArrowRight size={13} />
-                        </button>
-                    </div>
-                </section>
-                <aside className="right-column">
-                    <section className="panel">
-                        <div className="panel-heading">
-                            <div>
-                                <h2>My assigned work</h2>
-                                <p>Remediation requiring attention</p>
-                            </div>
-                            <button
-                                className="round-arrow"
-                                onClick={() => setPage("actions")}
-                                aria-label="View actions"
-                            >
-                                <ArrowRight size={15} />
-                            </button>
-                        </div>
-                        <div className="work-list">
-                            {actions.slice(0, 3).map((a) => (
-                                <button
-                                    key={a.id}
-                                    className="work-item"
-                                    onClick={() => setPage("actions")}
-                                >
-                                    <span className="work-icon">
-                                        <ListChecks size={15} />
-                                    </span>
-                                    <span className="work-copy">
-                                        <b>{a.title}</b>
-                                        <small>
-                                            Due {shortDate(a.dueDate)} ·{" "}
-                                            {format(a.status)}
-                                        </small>
-                                    </span>
-                                    <ArrowRight size={14} />
-                                </button>
-                            ))}
-                            {!actions.length && (
-                                <p className="empty-inline">
-                                    No assigned actions
-                                </p>
-                            )}
-                        </div>
-                    </section>
-                    <section className="panel activity-panel">
-                        <div className="panel-heading">
-                            <div>
-                                <h2>Recent activity</h2>
-                                <p>Latest updates across your projects</p>
-                            </div>
-                            <button
-                                className="text-link"
-                                onClick={() => setPage("history")}
-                            >
-                                History <ArrowRight size={14} />
-                            </button>
-                        </div>
-                        <div className="activity-list">
-                            <ActivityRow
-                                initials="JL"
-                                name="Jordan Lee"
-                                text="submitted a control test"
-                                meta="Procurement review · 24 min ago"
-                                tone="blue"
-                            />
-                            <ActivityRow
-                                initials="RP"
-                                name="Riley Park"
-                                text="submitted remediation evidence"
-                                meta="Payables review · 1 hr ago"
-                                tone="green"
-                            />
-                            <ActivityRow
-                                initials="SK"
-                                name="Sam Kim"
-                                text="updated project scope"
-                                meta="Access review · 3 hrs ago"
-                                tone="amber"
-                            />
-                        </div>
-                    </section>
-                </aside>
-            </div>
             <div className="chart-grid">
                 <section className="panel chart-panel">
                     <div className="panel-heading">
@@ -322,7 +173,11 @@ export function Dashboard({
                             <i /> Planned <i /> Complete
                         </span>
                     </div>
-                    <div className="chart-box">
+                    <div
+                        className="chart-box"
+                        role="img"
+                        aria-label={`2026 audit milestones. ${trend.map((m) => `${m.name} ${m.plan} planned, ${m.actual} complete`).join(". ")}`}
+                    >
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart
                                 data={trend}
@@ -361,18 +216,20 @@ export function Dashboard({
                                     dataKey="name"
                                     tickLine={false}
                                     axisLine={false}
-                                    tick={{ fontSize: 10, fill: "#8b95a5" }}
+                                    tick={{ fontSize: 11, fill: "#66758b" }}
                                 />
                                 <YAxis
                                     tickLine={false}
                                     axisLine={false}
-                                    tick={{ fontSize: 9, fill: "#9aa3b0" }}
+                                    tick={{ fontSize: 11, fill: "#66758b" }}
                                 />
                                 <Tooltip />
                                 <Area
                                     type="monotone"
                                     dataKey="plan"
-                                    stroke="#c8c4ee"
+                                    isAnimationActive={false}
+                                    name="Planned"
+                                    stroke="#a5a3dc"
                                     strokeDasharray="4 4"
                                     fill="none"
                                     strokeWidth={2}
@@ -380,6 +237,13 @@ export function Dashboard({
                                 <Area
                                     type="monotone"
                                     dataKey="actual"
+                                    isAnimationActive={false}
+                                    name="Complete"
+                                    dot={{
+                                        r: 3,
+                                        fill: "white",
+                                        strokeWidth: 2,
+                                    }}
                                     stroke="#6255d9"
                                     fill="url(#actualFill)"
                                     strokeWidth={2.4}
@@ -392,7 +256,7 @@ export function Dashboard({
                     <div className="panel-heading">
                         <div>
                             <h2>Issue severity</h2>
-                            <p>Open findings by rating</p>
+                            <p>Findings by rating</p>
                         </div>
                         <button
                             className="text-link"
@@ -408,8 +272,9 @@ export function Dashboard({
                                     <Pie
                                         data={pie}
                                         dataKey="value"
-                                        innerRadius={46}
-                                        outerRadius={67}
+                                        isAnimationActive={false}
+                                        innerRadius={51}
+                                        outerRadius={74}
                                         paddingAngle={3}
                                     >
                                         {pie.map((x) => (
@@ -421,7 +286,9 @@ export function Dashboard({
                             </ResponsiveContainer>
                             <div className="pie-center">
                                 <b>{issues.length}</b>
-                                <small>issues</small>
+                                <small>
+                                    {issues.length === 1 ? "issue" : "issues"}
+                                </small>
                             </div>
                         </div>
                         <div className="severity-legend">
@@ -436,6 +303,167 @@ export function Dashboard({
                     </div>
                 </section>
             </div>
+            <div className="content-grid">
+                <section className="panel portfolio-panel">
+                    <div className="panel-heading">
+                        <div>
+                            <h2>Audit portfolio</h2>
+                            <p>Progress across your current projects</p>
+                        </div>
+                        <button
+                            className="text-link"
+                            onClick={() => setPage("projects")}
+                        >
+                            All projects <ArrowRight size={14} />
+                        </button>
+                    </div>
+                    {projects.length === 0 ? (
+                        <p className="empty-inline">
+                            No projects are visible in this workspace.
+                        </p>
+                    ) : (
+                        <div className="table-scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>PROJECT</th>
+                                        <th>OWNER</th>
+                                        <th>STATUS</th>
+                                        <th>PROGRESS</th>
+                                        <th>END DATE</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {projects.slice(0, 5).map((p) => (
+                                        <tr key={p.id}>
+                                            <td className="portfolio-project">
+                                                <b className="project-name">
+                                                    {p.name}
+                                                </b>
+                                                <small className="cell-sub">
+                                                    {p.type}
+                                                </small>
+                                            </td>
+                                            <td className="portfolio-owner">
+                                                <span className="compact-label">
+                                                    Owner{" "}
+                                                </span>
+                                                {members.find(
+                                                    (m) => m.id === p.ownerId,
+                                                )?.name ?? "Unassigned"}
+                                            </td>
+                                            <td className="portfolio-status">
+                                                <Status value={p.status} />
+                                            </td>
+                                            <td className="portfolio-progress">
+                                                <div className="progress-cell">
+                                                    <div className="progress-track">
+                                                        <i
+                                                            style={{
+                                                                width: `${p.progress}%`,
+                                                            }}
+                                                        />
+                                                    </div>
+                                                    <small>{p.progress}%</small>
+                                                </div>
+                                            </td>
+                                            <td className="portfolio-end">
+                                                <span className="compact-label">
+                                                    Ends{" "}
+                                                </span>
+                                                {shortDate(p.end)}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                    <div className="table-footer">
+                        Showing {Math.min(projects.length, 5)} of{" "}
+                        {projects.length} projects
+                        <button onClick={() => setPage("projects")}>
+                            Open portfolio <ArrowRight size={13} />
+                        </button>
+                    </div>
+                </section>
+                <section className="panel">
+                    <div className="panel-heading">
+                        <div>
+                            <h2>Remediation actions</h2>
+                            <p>Work across your projects</p>
+                        </div>
+                        <button
+                            className="round-arrow"
+                            onClick={() => setPage("actions")}
+                            aria-label="View actions"
+                        >
+                            <ArrowRight size={15} />
+                        </button>
+                    </div>
+                    <div className="work-list">
+                        {actions.slice(0, 3).map((a) => (
+                            <button
+                                key={a.id}
+                                className="work-item"
+                                onClick={() => setPage("actions")}
+                            >
+                                <span className="work-icon">
+                                    <ListChecks size={15} />
+                                </span>
+                                <span className="work-copy">
+                                    <b>{a.title}</b>
+                                    <small>
+                                        Due {shortDate(a.dueDate)} ·{" "}
+                                        {format(a.status)}
+                                    </small>
+                                </span>
+                                <ArrowRight size={14} />
+                            </button>
+                        ))}
+                        {!actions.length && (
+                            <p className="empty-inline">No assigned actions</p>
+                        )}
+                    </div>
+                </section>
+            </div>
+            <section className="panel activity-panel">
+                <div className="panel-heading">
+                    <div>
+                        <h2>Recent activity</h2>
+                        <p>Latest updates across your projects</p>
+                    </div>
+                    <button
+                        className="text-link"
+                        onClick={() => setPage("history")}
+                    >
+                        History <ArrowRight size={14} />
+                    </button>
+                </div>
+                <div className="activity-list">
+                    <ActivityRow
+                        initials="JL"
+                        name="Jordan Lee"
+                        text="submitted a control test"
+                        meta="Procurement review · 24 min ago"
+                        tone="blue"
+                    />
+                    <ActivityRow
+                        initials="RP"
+                        name="Riley Park"
+                        text="submitted remediation evidence"
+                        meta="Payables review · 1 hr ago"
+                        tone="green"
+                    />
+                    <ActivityRow
+                        initials="SK"
+                        name="Sam Kim"
+                        text="updated project scope"
+                        meta="Access review · 3 hrs ago"
+                        tone="amber"
+                    />
+                </div>
+            </section>
         </div>
     );
 }

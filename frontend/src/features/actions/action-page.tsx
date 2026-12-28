@@ -44,19 +44,21 @@ export function ActionPage({
                                     <b className="project-name">{a.title}</b>
                                     <small className="cell-sub">{a.id}</small>
                                 </td>
-                                <td>
+                                <td data-label="Related issue">
                                     {issues.find((i) => i.id === a.issueId)
                                         ?.title ?? "Related issue"}
                                 </td>
-                                <td>
+                                <td data-label="Owner">
                                     {members.find((m) => m.id === a.ownerId)
                                         ?.name ?? "You"}
                                 </td>
-                                <td>{shortDate(a.dueDate)}</td>
-                                <td>
+                                <td data-label="Due date">
+                                    {shortDate(a.dueDate)}
+                                </td>
+                                <td data-label="Status">
                                     <Status value={a.status} />
                                 </td>
-                                <td>
+                                <td data-label="Workflow">
                                     <button
                                         className="small-button"
                                         onClick={() => onUpdate(a)}

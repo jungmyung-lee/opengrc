@@ -45,6 +45,8 @@ Domain interfaces and enum values live in `src/lib/domain.ts`; connected synthet
 - `src/lib/mock-store.ts`: browser-only demo persistence.
 - `src/lib/format.ts`: shared display formatting.
 
-Styles live in `src/app/globals.css`. Screen transitions and hover effects respect the system reduced-motion setting. Run `npm test` for the existing mock data checks, and `npm run lint`, `npm run typecheck`, and `npm run build` before delivery.
+Shared styles live in `src/app/globals.css`, which imports `src/components/layout/workspace.css` and `src/features/dashboard/dashboard.css`. Screen transitions and hover effects respect the system reduced-motion setting.
+
+Run `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build` before delivery. To check layout changes in a browser, collapse and expand the desktop sidebar, then resize to 960px or narrower. Open the navigation drawer, press Escape, and check that focus returns to the menu button. At phone width, check that both dashboard charts render and portfolio rows fit without horizontal scrolling.
 
 The repository-level Django application is untouched by this frontend demo.

@@ -6,7 +6,10 @@ import {
     BriefcaseBusiness,
     FolderKanban,
     Menu,
+    PanelLeftClose,
+    PanelLeftOpen,
     Plus,
+    RotateCcw,
     Search,
     X,
 } from "lucide-react";
@@ -41,8 +44,12 @@ export function Workspace() {
     const [query, setQuery] = useState("");
     const [showNew, setShowNew] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [collapsed, setCollapsed] = useState(false);
     const [projectName, setProjectName] = useState("");
     const [projectType, setProjectType] = useState("Procurement audit");
+    useEffect(() => {
+        document.scrollingElement?.scrollTo({ top: 0 });
+    }, [page]);
     useEffect(() => {
         // Local storage is only available after hydration; the initial render uses the seed.
         // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -66,6 +73,8 @@ export function Workspace() {
             (x) => x.organizationId === orgId && x.status === "ACTIVE",
         )!;
     const role: Role = member.role;
+    const canCreateProject = role !== "viewer" && role !== "business_user";
+    const members = data.memberships.filter((m) => m.organizationId === orgId);
     const projects = data.projects.filter((p) => p.organizationId === orgId);
     const visibleProjects =
         role === "admin"
@@ -183,7 +192,12 @@ export function Workspace() {
     }
 
     return (
-        <div className="app-shell">
+        <div
+            className={collapsed ? "app-shell sidebar-collapsed" : "app-shell"}
+        >
+            <a className="skip-link" href="#workspace-content">
+                Skip to content
+            </a>
             <AppSidebar
                 mobileOpen={mobileOpen}
                 setMobileOpen={setMobileOpen}
@@ -191,7 +205,7 @@ export function Workspace() {
                 selectOrg={selectOrg}
                 selectMember={selectMember}
                 organizations={data.organizations}
-                memberships={data.memberships}
+                memberships={members}
                 member={member}
                 page={page}
                 setPage={setPage}
@@ -200,16 +214,35 @@ export function Workspace() {
             <section className="workspace">
                 <header className="topbar">
                     <button
+                        className="desktop-menu icon-btn"
+                        aria-label={
+                            collapsed ? "Expand sidebar" : "Collapse sidebar"
+                        }
+                        aria-expanded={!collapsed}
+                        aria-controls="desktop-sidebar"
+                        onClick={() => setCollapsed(!collapsed)}
+                    >
+                        {collapsed ? (
+                            <PanelLeftOpen size={19} />
+                        ) : (
+                            <PanelLeftClose size={19} />
+                        )}
+                    </button>
+                    <button
                         className="mobile-menu icon-btn"
                         onClick={() => setMobileOpen(true)}
                         aria-label="Open navigation"
+                        aria-controls="mobile-sidebar"
+                        aria-expanded={mobileOpen}
+                        aria-haspopup="dialog"
                     >
-                        <Menu size={19} />
+                        <Menu size={22} />
                     </button>
                     <div className="breadcrumbs">
                         Workspace <span>/</span>
                         <b>{pageTitle}</b>
                     </div>
+                    <b className="mobile-brand">openGRC</b>
                     <div className="top-actions">
                         <label className="global-search">
                             <Search size={15} />
@@ -233,24 +266,21 @@ export function Workspace() {
                             <Bell size={17} />
                             <i />
                         </button>
-                        <button
-                            className="icon-btn"
-                            title="Reset demo data"
-                            onClick={reset}
-                        >
-                            <span className="reset-glyph">↺</span>
-                        </button>
                     </div>
                 </header>
                 <div className="demo-banner">
                     <span className="pulse" />
-                    SIMULATED FRONTEND{" "}
-                    <span>
-                        Connected records · changes stay in this browser
-                    </span>
-                    <button onClick={reset}>Reset demo data</button>
+                    <b>Demo workspace</b>
+                    <span>Synthetic data · Changes stay in this browser</span>
+                    <button onClick={reset}>
+                        <RotateCcw size={13} /> Reset demo data
+                    </button>
                 </div>
-                <main className="page-wrap">
+                <main
+                    className="page-wrap"
+                    tabIndex={-1}
+                    id="workspace-content"
+                >
                     <div className="page-heading">
                         <div>
                             <div className="eyebrow">
@@ -261,9 +291,6 @@ export function Workspace() {
                                 {page === "dashboard"
                                     ? `Good morning, ${member.name.split(" ")[0]}`
                                     : pageTitle}
-                                <span className="heading-spark">
-                                    {page === "dashboard" ? " ✳" : ""}
-                                </span>
                             </h1>
                             <p className="page-subtitle">
                                 {page === "dashboard"
@@ -278,20 +305,18 @@ export function Workspace() {
                             </p>
                         </div>
                         <div className="heading-actions">
-                            {page === "projects" &&
-                                role !== "viewer" &&
-                                role !== "business_user" && (
-                                    <button
-                                        className="button primary"
-                                        onClick={() => setShowNew(true)}
-                                    >
-                                        <Plus size={16} /> New project
-                                    </button>
-                                )}
+                            {page === "projects" && canCreateProject && (
+                                <button
+                                    className="button primary"
+                                    onClick={() => setShowNew(true)}
+                                >
+                                    <Plus size={16} /> New project
+                                </button>
+                            )}
                             {page === "dashboard" &&
                                 role !== "business_user" && (
                                     <button
-                                        className="button secondary"
+                                        className="button primary"
                                         onClick={() => setPage("projects")}
                                     >
                                         <BriefcaseBusiness size={15} /> View
@@ -303,6 +328,7 @@ export function Workspace() {
                     {page === "dashboard" && (
                         <Dashboard
                             role={role}
+                            members={members}
                             projects={visibleProjects}
                             issues={issues}
                             actions={actions}
@@ -313,37 +339,33 @@ export function Workspace() {
                     {page === "projects" && (
                         <ProjectPage
                             projects={filteredProjects}
+                            members={members}
                             query={query}
                             setQuery={setQuery}
-                            onNew={() => setShowNew(true)}
+                            onNew={
+                                canCreateProject
+                                    ? () => setShowNew(true)
+                                    : undefined
+                            }
                         />
                     )}
                     {page === "issues" && (
                         <IssuePage
                             issues={issues}
                             projects={visibleProjects}
-                            members={data.memberships.filter(
-                                (m) => m.organizationId === orgId,
-                            )}
+                            members={members}
                         />
                     )}
                     {page === "actions" && (
                         <ActionPage
                             actions={actions}
                             issues={issues}
-                            members={data.memberships.filter(
-                                (m) => m.organizationId === orgId,
-                            )}
+                            members={members}
                             onUpdate={updateAction}
                         />
                     )}
                     {page === "members" && (
-                        <MembersPage
-                            members={data.memberships.filter(
-                                (m) => m.organizationId === orgId,
-                            )}
-                            role={role}
-                        />
+                        <MembersPage members={members} role={role} />
                     )}
                     {page === "ai" && <AIPage data={data} setData={setData} />}
                     {page === "history" && <HistoryPage />}

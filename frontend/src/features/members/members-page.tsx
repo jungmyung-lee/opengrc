@@ -46,12 +46,14 @@ export function MembersPage({
                                             <b>{m.name}</b>
                                         </div>
                                     </td>
-                                    <td>{m.email}</td>
-                                    <td>{roleLabels[m.role]}</td>
-                                    <td>
+                                    <td data-label="Email">{m.email}</td>
+                                    <td data-label="Role">
+                                        {roleLabels[m.role]}
+                                    </td>
+                                    <td data-label="Status">
                                         <Status value={m.status} />
                                     </td>
-                                    <td>
+                                    <td data-label="Access">
                                         {m.status === "ACTIVE"
                                             ? "Workspace enabled"
                                             : "Access unavailable"}

@@ -2,20 +2,22 @@
 
 import { Filter, MoreHorizontal, Search } from "lucide-react";
 import { toast } from "sonner";
-import type { Project } from "@/lib/domain";
+import type { Membership, Project } from "@/lib/domain";
 import { format, shortDate } from "@/lib/format";
 import { Status, Empty } from "@/components/ui/display";
 
 export function ProjectPage({
     projects,
+    members,
     query,
     setQuery,
     onNew,
 }: {
     projects: Project[];
+    members: Membership[];
     query: string;
     setQuery: (q: string) => void;
-    onNew: () => void;
+    onNew?: () => void;
 }) {
     return (
         <section className="panel register-panel">
@@ -63,19 +65,18 @@ export function ProjectPage({
                                     <b className="project-name">{p.name}</b>
                                     <small className="cell-sub">{p.id}</small>
                                 </td>
-                                <td>{p.type}</td>
-                                <td>
-                                    {p.ownerId === "m-alex"
-                                        ? "Alex Morgan"
-                                        : "Sam Kim"}
+                                <td data-label="Type">{p.type}</td>
+                                <td data-label="Owner">
+                                    {members.find((m) => m.id === p.ownerId)
+                                        ?.name ?? "Unassigned"}
                                 </td>
-                                <td>
+                                <td data-label="Status">
                                     <Status value={p.status} />
                                 </td>
-                                <td>
+                                <td data-label="Period">
                                     {shortDate(p.start)} – {shortDate(p.end)}
                                 </td>
-                                <td>
+                                <td data-label="Progress">
                                     <div className="progress-cell">
                                         <div className="progress-track">
                                             <i
@@ -87,7 +88,7 @@ export function ProjectPage({
                                         <small>{p.progress}%</small>
                                     </div>
                                 </td>
-                                <td>
+                                <td data-label="Options">
                                     <button
                                         className="row-action"
                                         aria-label={`More options for ${p.name}`}
@@ -107,7 +108,11 @@ export function ProjectPage({
                 {!projects.length && (
                     <Empty
                         title="No matching projects"
-                        body="Try another search or create a project."
+                        body={
+                            onNew
+                                ? "Try another search or create a project."
+                                : "There are no visible projects matching this view."
+                        }
                         action={onNew}
                     />
                 )}

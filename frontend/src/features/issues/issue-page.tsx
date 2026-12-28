@@ -40,14 +40,14 @@ export function IssuePage({
                                     <b className="project-name">{i.title}</b>
                                     <small className="cell-sub">{i.id}</small>
                                 </td>
-                                <td>
+                                <td data-label="Project">
                                     {
                                         projects.find(
                                             (p) => p.id === i.projectId,
                                         )?.name
                                     }
                                 </td>
-                                <td>
+                                <td data-label="Severity">
                                     <span
                                         className={`severity severity-${i.severity}`}
                                     >
@@ -62,14 +62,17 @@ export function IssuePage({
                                         }
                                     </span>
                                 </td>
-                                <td>
+                                <td data-label="Status">
                                     <Status value={i.status} />
                                 </td>
-                                <td>
+                                <td data-label="Assignee">
                                     {members.find((m) => m.id === i.assigneeId)
                                         ?.name ?? "Unassigned"}
                                 </td>
-                                <td className="recommendation">
+                                <td
+                                    data-label="Recommendation"
+                                    className="recommendation"
+                                >
                                     {i.recommendation}
                                 </td>
                             </tr>
