@@ -33,8 +33,9 @@ To start completely fresh (this deletes all local data): `make reset`, or
 
 ## Stack
 
-Python 3.12, Django 5.2, HTMX, Bootstrap 5 (no JavaScript build step), PostgreSQL + pgvector,
+Frontend: Next.js with shadcn/ui. Backend: Python 3.12, Django 5.2 (REST API), PostgreSQL + pgvector,
 django-q2, Groq free tier for AI, a local embedding model for similar issues.
+See `docs/decisions/0002-nextjs-frontend-and-api.md`.
 
 ## Working on the project
 
