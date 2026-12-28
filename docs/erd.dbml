@@ -23,9 +23,9 @@ Enum membership_role {
 }
 
 Enum membership_status {
-  active
-  inactive
-  leaver
+  ACTIVE
+  INACTIVE
+  LEAVER
 }
 
 Enum project_status {
@@ -129,24 +129,31 @@ Enum suggestion_state {
 
 Table organizations {
   id bigint [pk, increment]
-  name varchar [not null]
-  slug varchar [not null, unique]
+  name varchar(255) [not null, note: 'Trimmed before saving. Unique ignoring case and surrounding whitespace.']
   created_at timestamptz [not null]
-  Note: '[DECIDED] The tenant. Every top-level audit record belongs to one organization.'
+  updated_at timestamptz [not null]
+
+  indexes {
+    (`lower(trim(name))`) [unique, name: 'uniq_organization_name_ci']
+  }
+
+  Note: '[DECIDED] The tenant. Every top-level audit record belongs to one organization. Organization names are unique after trimming whitespace and ignoring case.'
 }
 
 Table users {
   id bigint [pk, increment]
-  email varchar [not null, unique]
-  username varchar [not null, unique]
-  first_name varchar
-  last_name varchar
-  password varchar [not null]
-  is_active boolean [not null, default: true]
-  is_staff boolean [not null, default: false]
+  password varchar(128) [not null]
+  last_login timestamptz [null]
   is_superuser boolean [not null, default: false, note: 'Platform admin only. The app never reads this flag.']
+  username varchar(150) [not null, unique]
+  first_name varchar(150) [not null]
+  last_name varchar(150) [not null]
+  email varchar(254) [not null, note: 'Django AbstractUser does not enforce email uniqueness by default.']
+  is_staff boolean [not null, default: false]
+  is_active boolean [not null, default: true]
   date_joined timestamptz [not null]
-  Note: '[DECIDED] Global user (Django AbstractUser). No role or organization here. Users are never deleted.'
+
+  Note: '[DECIDED] Global Django AbstractUser. No role or organization here. Email is not unique by default. Users are never deleted.'
 }
 
 Table memberships {
@@ -154,23 +161,39 @@ Table memberships {
   user_id bigint [not null]
   organization_id bigint [not null]
   role membership_role [not null]
-  status membership_status [not null, default: 'active', note: 'Only active grants access. leaver is terminal; only an Admin can reverse it (rehire).']
+  status membership_status [not null, default: 'ACTIVE', note: 'Only ACTIVE grants access. LEAVER is terminal through normal status changes; only an Admin can reverse it through the rehire service.']
   created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
   indexes {
-    (user_id, organization_id) [unique, name: 'uq_membership_user_org']
+    (user_id, organization_id) [unique, name: 'unique_user_organization_membership']
   }
-  Note: '[DECIDED] One role per user per organization. A user may have several memberships. At least one active Admin must remain per organization (our choice).'
+
+  Note: '[DECIDED] One role per user per organization. A user may have several memberships. At least one ACTIVE Admin must remain per organization.'
 }
 
-Table membership_status_events {
+Table membership_status_history {
   id bigint [pk, increment]
   membership_id bigint [not null]
-  from_status membership_status
-  to_status membership_status [not null]
-  changed_by_id bigint [not null, note: 'membership of the Admin who changed it']
+  old_status membership_status [null, note: 'NULL for the initial history record when the organization is created.']
+  new_status membership_status [not null]
+  changed_by_id bigint [not null, note: 'Membership of the Admin who made the change. For initial organization creation, this is the newly created Admin membership itself.']
   reason text [not null]
   created_at timestamptz [not null]
-  Note: '[DECIDED] Every status change records who, when and why.'
+
+  Note: '[DECIDED] Every status change records who, when and why. Initial organization creation records old_status NULL, new_status ACTIVE and reason Organization created.'
+}
+
+Table membership_role_history {
+  id bigint [pk, increment]
+  membership_id bigint [not null]
+  old_role membership_role [null, note: 'NULL for the initial history record when the organization is created.']
+  new_role membership_role [not null]
+  changed_by_id bigint [not null, note: 'Membership of the Admin who made the change. For initial organization creation, this is the newly created Admin membership itself.']
+  reason text [not null]
+  created_at timestamptz [not null]
+
+  Note: '[DECIDED] Every role change records who, when and why. Initial organization creation records old_role NULL, new_role admin and reason Organization created.'
 }
 
 Table project_assignments {
@@ -324,6 +347,7 @@ Table issues {
   severity int [note: 'integer rank; label from project type']
   status issue_status [not null, default: 'draft']
   recommendation text
+  assignee_id bigint [note: 'membership responsible for the issue; Business User sees only issues/actions assigned to them']
   reviewed_by_id bigint
   source_suggestion_id bigint [unique]
   embedding vector(384) [note: 'pgvector, for similar past issues. Dimension depends on the local model.']
@@ -443,20 +467,26 @@ Table ai_runs {
 Table ai_suggestions {
   id bigint [pk, increment]
   run_id bigint [not null]
-  kind varchar [not null, note: 'risk, control, test_step, issue_draft, summary, ...']
-  payload jsonb [not null]
+  kind varchar [not null, note: 'risk, control, test_step, evidence_check, issue_draft, action_check, summary']
+  payload jsonb [not null, note: 'the AI-proposed payload exactly as validated; never overwritten by edits']
+  edited_payload jsonb [note: 'human-edited replacement payload when the suggestion is changed before saving']
+  edited_by_id bigint [note: 'membership of the person who edited the suggestion']
+  edited_at timestamptz
   state suggestion_state [not null, default: 'proposed']
   decided_by_id bigint
   decided_at timestamptz
-  Note: '[DECIDED] AI only suggests. A human accepts or edits before anything is saved. Accept creates the real record and sets its source_suggestion_id.'
+  Note: '[DECIDED] AI only suggests. A human edits and accepts or rejects every output before anything is saved. The original payload, edited payload, editor, decider and timestamps are all logged. Accept creates the real record and sets its source_suggestion_id.'
 }
 
 // ---------- Relationships ----------
 
 Ref: memberships.user_id > users.id
 Ref: memberships.organization_id > organizations.id
-Ref: membership_status_events.membership_id > memberships.id
-Ref: membership_status_events.changed_by_id > memberships.id
+Ref: membership_status_history.membership_id > memberships.id
+Ref: membership_status_history.changed_by_id > memberships.id
+
+Ref: membership_role_history.membership_id > memberships.id
+Ref: membership_role_history.changed_by_id > memberships.id
 
 Ref: project_types.organization_id > organizations.id
 Ref: projects.organization_id > organizations.id
@@ -488,6 +518,7 @@ Ref: evidence.uploaded_by_id > memberships.id
 
 Ref: issues.project_id > projects.id
 Ref: issues.control_test_id >? control_tests.id
+Ref: issues.assignee_id >? memberships.id
 Ref: issues.reviewed_by_id >? memberships.id
 Ref: issues.created_by_id >? memberships.id
 Ref: actions.issue_id > issues.id
@@ -514,6 +545,7 @@ Ref: ai_runs.organization_id > organizations.id
 Ref: ai_runs.project_id >? projects.id
 Ref: ai_runs.requested_by_id > memberships.id
 Ref: ai_suggestions.run_id > ai_runs.id
+Ref: ai_suggestions.edited_by_id >? memberships.id
 Ref: ai_suggestions.decided_by_id >? memberships.id
 Ref: risks.source_suggestion_id - ai_suggestions.id
 Ref: controls.source_suggestion_id - ai_suggestions.id
@@ -526,7 +558,8 @@ TableGroup tenancy_and_access {
   organizations
   users
   memberships
-  membership_status_events
+  membership_status_history
+  membership_role_history
   project_assignments
 }
 
