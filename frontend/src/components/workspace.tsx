@@ -14,15 +14,9 @@ import {
     X,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-    Action,
-    DemoData,
-    Project,
-    Role,
-    roleLabels,
-    seed,
-} from "@/lib/domain";
-import { readDemo, resetDemo, writeDemo } from "@/lib/mock-store";
+import type { Action, DemoData } from "@/lib/domain";
+import type { Account, Change } from "@/lib/api/client";
+import { errorText } from "@/lib/api/http";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { nav, type Page } from "@/components/layout/navigation";
 import { Button } from "@/components/ui/button";
@@ -37,11 +31,28 @@ import { AIPage } from "@/features/ai/ai-page";
 import { HistoryPage } from "@/features/history/history-page";
 import { SettingsPage } from "@/features/settings/settings-page";
 
-export function Workspace() {
-    const [data, setData] = useState<DemoData>(seed);
-    const [ready, setReady] = useState(false);
-    const [orgId, setOrgId] = useState("org-kestrel");
-    const [memberId, setMemberId] = useState("m-alex");
+export function Workspace({
+    data,
+    member,
+    accounts,
+    logout,
+    select,
+    preview,
+    reset,
+    save,
+    problem,
+}: {
+    data: DemoData;
+    member: Account;
+    accounts: Account[];
+    logout: () => void;
+    select: (id: string) => void;
+    preview?: (id: string) => void;
+    reset?: () => void;
+    save: (command: Change) => Promise<void>;
+    problem: string;
+}) {
+    const { role, organization, organizationId: orgId } = member;
     const [page, setPage] = useState<Page>("dashboard");
     const [query, setQuery] = useState("");
     const [showNew, setShowNew] = useState(false);
@@ -52,47 +63,14 @@ export function Workspace() {
     useEffect(() => {
         document.scrollingElement?.scrollTo({ top: 0 });
     }, [page]);
-    useEffect(() => {
-        // Local storage is only available after hydration; the initial render uses the seed.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setData(readDemo());
-        setReady(true);
-        const org = localStorage.getItem("opengrc-org");
-        const mem = localStorage.getItem("opengrc-member");
-        if (org) setOrgId(org);
-        if (mem) setMemberId(mem);
-    }, []);
-    useEffect(() => {
-        if (ready) writeDemo(data);
-    }, [data, ready]);
-    const organization =
-        data.organizations.find((x) => x.id === orgId) ?? data.organizations[0];
-    const member =
-        data.memberships.find(
-            (x) => x.id === memberId && x.organizationId === orgId,
-        ) ??
-        data.memberships.find(
-            (x) => x.organizationId === orgId && x.status === "ACTIVE",
-        )!;
-    const role: Role = member.role;
-    const canCreateProject = role !== "viewer" && role !== "business_user";
-    const members = data.memberships.filter((m) => m.organizationId === orgId);
-    const projects = data.projects.filter((p) => p.organizationId === orgId);
-    const visibleProjects =
-        role === "admin"
-            ? projects
-            : projects.filter(
-                  (p) => p.ownerId === member.id || role === "business_user",
-              );
-    const projectIds = new Set(visibleProjects.map((p) => p.id));
-    const issues = data.issues.filter((i) => projectIds.has(i.projectId));
-    const actions =
-        role === "business_user"
-            ? data.actions.filter((a) => a.ownerId === member.id)
-            : data.actions.filter((a) =>
-                  issues.some((i) => i.id === a.issueId),
-              );
-    const tests = data.tests.filter((t) => projectIds.has(t.projectId));
+    const canCreateProject = role === "admin" || role === "project_manager";
+    const {
+        memberships: members,
+        projects: visibleProjects,
+        issues,
+        actions,
+        tests,
+    } = data;
     const pageTitle = nav.find((n) => n.id === page)?.label ?? "Dashboard";
     const filteredProjects = visibleProjects.filter((p) =>
         `${p.name} ${p.type} ${p.status}`
@@ -121,52 +99,29 @@ export function Workspace() {
         }),
         [visibleProjects, tests, issues, actions],
     );
-    function selectOrg(id: string) {
-        setOrgId(id);
-        localStorage.setItem("opengrc-org", id);
-        const next = data.memberships.find(
-            (m) => m.organizationId === id && m.status === "ACTIVE",
-        );
-        if (next) {
-            setMemberId(next.id);
-            localStorage.setItem("opengrc-member", next.id);
-        }
-        setPage("dashboard");
-        setQuery("");
-        toast.success("Organization context switched");
-    }
-    function selectMember(id: string) {
-        const m = data.memberships.find((x) => x.id === id);
-        if (!m || m.status !== "ACTIVE")
-            return toast.error(
-                "Only ACTIVE memberships can enter the demo workspace",
-            );
-        setMemberId(id);
-        localStorage.setItem("opengrc-member", id);
-        setQuery("");
-        toast.success(`Demo role: ${roleLabels[m.role]}`);
-    }
-    function createProject(e: React.FormEvent) {
+    async function createProject(e: React.FormEvent) {
         e.preventDefault();
         if (!projectName.trim()) return;
-        const project: Project = {
-            id: `p-${crypto.randomUUID()}`,
-            organizationId: orgId,
-            type: projectType,
-            name: projectName.trim(),
-            status: "planning",
-            start: "2026-06-01",
-            end: "2026-09-30",
-            ownerId: member.id,
-            progress: 0,
-        };
-        setData((d) => ({ ...d, projects: [project, ...d.projects] }));
-        setProjectName("");
-        setShowNew(false);
-        setPage("projects");
-        toast.success("Project created in demo data");
+        try {
+            await save({
+                kind: "create",
+                project: {
+                    name: projectName.trim(),
+                    type: projectType,
+                    start: "2026-06-01",
+                    end: "2026-09-30",
+                },
+            });
+            setProjectName("");
+            setShowNew(false);
+            setPage("projects");
+            setQuery("");
+            toast.success("Project created");
+        } catch (error) {
+            toast.error(errorText(error));
+        }
     }
-    function updateAction(action: Action) {
+    async function updateAction(action: Action) {
         const sequence: Action["status"][] = [
             "open",
             "submitted",
@@ -175,24 +130,13 @@ export function Workspace() {
         ];
         const next =
             sequence[(sequence.indexOf(action.status) + 1) % sequence.length];
-        setData((d) => ({
-            ...d,
-            actions: d.actions.map((a) =>
-                a.id === action.id ? { ...a, status: next } : a,
-            ),
-        }));
-        toast.success(`Action marked ${format(next).toLowerCase()}`);
+        try {
+            await save({ kind: "action", id: action.id, status: next });
+            toast.success(`Action marked ${format(next).toLowerCase()}`);
+        } catch (error) {
+            toast.error(errorText(error));
+        }
     }
-    function reset() {
-        resetDemo();
-        setData(seed);
-        setOrgId("org-kestrel");
-        setMemberId("m-alex");
-        localStorage.setItem("opengrc-org", "org-kestrel");
-        localStorage.setItem("opengrc-member", "m-alex");
-        toast.success("Demo data reset");
-    }
-
     return (
         <div
             className={collapsed ? "app-shell sidebar-collapsed" : "app-shell"}
@@ -204,9 +148,15 @@ export function Workspace() {
                 mobileOpen={mobileOpen}
                 setMobileOpen={setMobileOpen}
                 orgId={orgId}
-                selectOrg={selectOrg}
-                selectMember={selectMember}
-                organizations={data.organizations}
+                selectOrg={(orgId) => {
+                    const next = accounts.find(
+                        (a) => a.organizationId === orgId,
+                    );
+                    if (next) select(next.id);
+                }}
+                selectMember={preview}
+                logout={logout}
+                organizations={accounts.map((a) => a.organization)}
                 memberships={members}
                 member={member}
                 page={page}
@@ -270,14 +220,23 @@ export function Workspace() {
                         </button>
                     </div>
                 </header>
-                <div className="demo-banner">
-                    <span className="pulse" />
-                    <b>Demo workspace</b>
-                    <span>Synthetic data · Changes stay in this browser</span>
-                    <button onClick={reset}>
-                        <RotateCcw size={13} /> Reset demo data
-                    </button>
-                </div>
+                {problem && (
+                    <p className="form-error" role="alert">
+                        {problem}
+                    </p>
+                )}
+                {reset && (
+                    <div className="demo-banner">
+                        <span className="pulse" />
+                        <b>Demo workspace</b>
+                        <span>
+                            Synthetic data · Changes stay in this browser
+                        </span>
+                        <button onClick={reset}>
+                            <RotateCcw size={13} /> Reset demo data
+                        </button>
+                    </div>
+                )}
                 <main
                     className="page-wrap"
                     tabIndex={-1}
@@ -314,9 +273,7 @@ export function Workspace() {
                             )}
                             {page === "dashboard" &&
                                 role !== "business_user" && (
-                                    <Button
-                                        onClick={() => setPage("projects")}
-                                    >
+                                    <Button onClick={() => setPage("projects")}>
                                         <BriefcaseBusiness size={15} /> View
                                         projects
                                     </Button>
@@ -365,19 +322,23 @@ export function Workspace() {
                     {page === "members" && (
                         <MembersPage members={members} role={role} />
                     )}
-                    {page === "ai" && <AIPage data={data} setData={setData} />}
+                    {page === "ai" && <AIPage data={data} save={save} />}
                     {page === "history" && <HistoryPage />}
                     {page === "settings" && (
                         <SettingsPage org={organization} onReset={reset} />
                     )}
-                    <footer className="page-foot">
-                        <span>
-                            openGRC <b>·</b> Synthetic frontend demonstration
-                        </span>
-                        <span>
-                            Frontend role previews are not security controls.
-                        </span>
-                    </footer>
+                    {reset && (
+                        <footer className="page-foot">
+                            <span>
+                                openGRC <b>·</b> Synthetic frontend
+                                demonstration
+                            </span>
+                            <span>
+                                Frontend role previews are not security
+                                controls.
+                            </span>
+                        </footer>
+                    )}
                 </main>
             </section>
             {showNew && (

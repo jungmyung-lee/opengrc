@@ -7,10 +7,34 @@ import {
     within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Workspace } from "./workspace";
+import { StrictMode } from "react";
+import { ApiError } from "@/lib/api/http";
+import { Providers } from "./providers";
+import { SessionGate } from "@/features/auth/session-gate";
+import { demoClient } from "@/lib/api/mock";
+vi.mock("next/navigation", () => ({
+    useRouter: () => ({ replace: vi.fn() }),
+    usePathname: () => "/",
+}));
+async function enter() {
+    await demoClient.demo!.preview("m-alex");
+    render(
+        <Providers>
+            <SessionGate client={demoClient} />
+        </Providers>,
+    );
+    await screen.findByRole("button", { name: "View projects" });
+}
 
 beforeEach(() => {
-    vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
+    for (const store of ["localStorage", "sessionStorage"]) {
+        const items = new Map<string, string>();
+        vi.stubGlobal(store, {
+            getItem: (key: string) => items.get(key) ?? null,
+            setItem: (k: string, v: string) => items.set(k, v),
+            removeItem: (k: string) => items.delete(k),
+        });
+    }
     // jsdom has no layout engine. Browser checks cover the chart dimensions.
     vi.stubGlobal(
         "ResizeObserver",
@@ -26,9 +50,85 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
+describe("session and membership selection", () => {
+    it("requires an organization for a dual member and signs out", async () => {
+        render(
+            <StrictMode>
+                <Providers>
+                    <SessionGate client={demoClient} />
+                </Providers>
+            </StrictMode>,
+        );
+        const login = await screen.findByRole("button", { name: "Sign in" });
+        fireEvent.click(login);
+        fireEvent.click(
+            await screen.findByRole("button", { name: /Kestrel Supply/ }),
+        );
+        await screen.findByRole("button", { name: "View projects" });
+        fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+        await screen.findByRole("button", { name: "Sign in" });
+        expect(await demoClient.session()).toBeNull();
+    });
+    it("selects a single active membership and refuses another user's organization", async () => {
+        const session = await demoClient.login({
+            email: "sam@kestrel.demo",
+            password: "demo",
+        });
+        expect(session.activeId).toBe("m-sam");
+        await expect(
+            demoClient.selectAccount("m-alex-n"),
+        ).rejects.toMatchObject({ status: 403 });
+        await expect(
+            demoClient.login({
+                email: "taylor@kestrel.demo",
+                password: "demo",
+            }),
+        ).rejects.toMatchObject({ status: 403 });
+        await expect(demoClient.demo!.preview("m-casey")).rejects.toMatchObject(
+            { status: 403 },
+        );
+    });
+    it("returns to login when a workspace request reports expiry", async () => {
+        await demoClient.demo!.preview("m-sam");
+        render(
+            <Providers>
+                <SessionGate
+                    client={{
+                        ...demoClient,
+                        workspace: async () => {
+                            throw new ApiError(401);
+                        },
+                    }}
+                />
+            </Providers>,
+        );
+        await screen.findByRole("button", { name: "Sign in" });
+        expect(screen.getByRole("alert").textContent).toMatch(/expired/);
+    });
+    it("shows a permission failure without returning demo records", async () => {
+        await demoClient.demo!.preview("m-sam");
+        render(
+            <Providers>
+                <SessionGate
+                    client={{
+                        ...demoClient,
+                        workspace: async () => {
+                            throw new ApiError(403);
+                        },
+                    }}
+                />
+            </Providers>,
+        );
+        expect((await screen.findByRole("alert")).textContent).toMatch(
+            /permission/,
+        );
+        expect(screen.queryByRole("table")).toBeNull();
+    });
+});
+
 describe("workspace navigation", () => {
-    it("focuses the project name and only creates a project on submit", () => {
-        render(<Workspace />);
+    it("focuses the project name and only creates a project on submit", async () => {
+        await enter();
         fireEvent.click(screen.getByRole("button", { name: "View projects" }));
         const open = screen.getByRole("button", { name: "New project" });
         fireEvent.click(open);
@@ -46,6 +146,7 @@ describe("workspace navigation", () => {
             },
         );
         fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+        await screen.findByText("Warehouse audit");
         expect(
             screen.queryByRole("textbox", { name: "Project name" }),
         ).toBeNull();
@@ -54,8 +155,8 @@ describe("workspace navigation", () => {
         ).toBeTruthy();
     });
 
-    it("keeps labelled navigation and the issue count when collapsed", () => {
-        render(<Workspace />);
+    it("keeps labelled navigation and the issue count when collapsed", async () => {
+        await enter();
         const toggle = screen.getByRole("button", { name: "Collapse sidebar" });
         fireEvent.click(toggle);
         expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -67,13 +168,13 @@ describe("workspace navigation", () => {
         expect(toggle.getAttribute("aria-expanded")).toBe("true");
     });
 
-    it("dismisses the mobile drawer after selecting a destination", () => {
+    it("dismisses the mobile drawer after selecting a destination", async () => {
         vi.stubGlobal("matchMedia", () => ({
             matches: true,
             addEventListener: vi.fn(),
             removeEventListener: vi.fn(),
         }));
-        render(<Workspace />);
+        await enter();
         const drawer = screen.getByRole<HTMLDialogElement>("dialog", {
             hidden: true,
         });
@@ -97,17 +198,20 @@ describe("workspace navigation", () => {
         );
     });
 
-    it("uses the current organization's membership for portfolio owners", () => {
-        render(<Workspace />);
+    it("uses the current organization's membership for portfolio owners", async () => {
+        await enter();
         fireEvent.change(screen.getByLabelText("Switch organization"), {
             target: { value: "org-northstar" },
         });
         expect(
-            screen.getByText("No projects are visible in this workspace."),
+            await screen.findByText(
+                "No projects are visible in this workspace.",
+            ),
         ).toBeTruthy();
         fireEvent.change(screen.getByLabelText("Choose active demo account"), {
             target: { value: "m-nora" },
         });
+        await screen.findByText("Manufacturing Quality Review");
         const portfolio = within(screen.getByRole("table"));
         expect(
             portfolio.getByText("Manufacturing Quality Review"),

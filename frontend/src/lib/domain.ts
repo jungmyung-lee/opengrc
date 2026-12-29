@@ -59,6 +59,7 @@ export interface Test {
     performedById: Id;
 }
 export interface Suggestion {
+    projectId: Id;
     id: Id;
     feature:
         | "risk_control_drafter"
@@ -335,6 +336,7 @@ export const seed: DemoData = {
     suggestions: [
         {
             id: "ai-01",
+            projectId: "p-proc",
             feature: "risk_control_drafter",
             original:
                 "Risk: Unauthorized changes to vendor bank details may result in misdirected payments.\nSuggested safeguard: Require dual approval for vendor master updates.",
@@ -342,6 +344,7 @@ export const seed: DemoData = {
         },
         {
             id: "ai-02",
+            projectId: "p-proc",
             feature: "issue_writer",
             original:
                 "Condition: Three sampled invoices had approval after the payment date.\nPotential cause: Workflow routing did not block payment release.",

@@ -1,4 +1,4 @@
-import { readDemo } from "@/lib/mock-store";
+import { readDemo, writeDemo, resetDemo } from "@/lib/mock-store";
 import type { DemoData, Id } from "@/lib/domain";
 import type { Client, Session } from "./client";
 import { ApiError } from "./http";
@@ -50,7 +50,105 @@ function start(value: Identity) {
     );
     return session;
 }
+function currentScope(activeId: Id) {
+    const current = identity();
+    if (!current) throw new ApiError(401);
+    const data = readDemo();
+    const session = resolveSession(current, data);
+    const actor = session.accounts.find(
+        (a) => a.id === activeId && a.id === session.activeId,
+    );
+    if (!actor) throw new ApiError(403);
+    const org = actor.organizationId;
+    const projects = data.projects.filter(
+        (p) =>
+            p.organizationId === org &&
+            (actor.role === "admin" ||
+                (actor.role !== "business_user" && p.ownerId === actor.id)),
+    );
+    const ids = new Set(projects.map((p) => p.id));
+    const orgIds = new Set(
+        data.projects.filter((p) => p.organizationId === org).map((p) => p.id),
+    );
+    const issues = data.issues.filter((i) =>
+        actor.role === "business_user"
+            ? orgIds.has(i.projectId) && i.assigneeId === actor.id
+            : ids.has(i.projectId),
+    );
+    const view: DemoData = {
+        organizations: [actor.organization],
+        memberships: data.memberships.filter((m) => m.organizationId === org),
+        projects,
+        issues,
+        tests: data.tests.filter((t) => ids.has(t.projectId)),
+        actions: data.actions.filter(
+            (a) =>
+                issues.some((i) => i.id === a.issueId) &&
+                (actor.role !== "business_user" || a.ownerId === actor.id),
+        ),
+        suggestions: data.suggestions.filter((s) => ids.has(s.projectId)),
+    };
+    return { data, view, actor };
+}
+
 export const demoClient: Client = {
+    demo: {
+        async preview(activeId) {
+            const member = readDemo().memberships.find(
+                (m) => m.id === activeId,
+            );
+            if (!member || member.status !== "ACTIVE") throw new ApiError(403);
+            return start({
+                userId: member.userId,
+                activeId,
+                expires: Date.now() + 8 * 60 * 60 * 1000,
+            });
+        },
+        async reset() {
+            resetDemo();
+            return demoClient.session();
+        },
+    },
+    async workspace(activeId) {
+        return currentScope(activeId).view;
+    },
+    async change(activeId, command) {
+        const { data, view, actor } = currentScope(activeId);
+        switch (command.kind) {
+            case "create":
+                if (!["admin", "project_manager"].includes(actor.role))
+                    throw new ApiError(403);
+                data.projects = [
+                    {
+                        ...command.project,
+                        id: "p-" + crypto.randomUUID(),
+                        organizationId: actor.organizationId,
+                        ownerId: actor.id,
+                        status: "planning",
+                        progress: 0,
+                    },
+                    ...data.projects,
+                ];
+                break;
+            case "action":
+                if (!view.actions.some((a) => a.id === command.id))
+                    throw new ApiError(404);
+                data.actions = data.actions.map((a) =>
+                    a.id === command.id ? { ...a, status: command.status } : a,
+                );
+                break;
+            case "suggestion":
+                if (!view.suggestions.some((s) => s.id === command.id))
+                    throw new ApiError(404);
+                data.suggestions = data.suggestions.map((s) =>
+                    s.id === command.id
+                        ? { ...s, state: command.state, edited: command.edited }
+                        : s,
+                );
+                break;
+        }
+        writeDemo(data);
+    },
     async session() {
         const current = identity();
         return current && resolveSession(current, readDemo());
