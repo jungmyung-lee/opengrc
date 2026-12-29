@@ -18,8 +18,11 @@ docker compose run --rm web python manage.py seed_demo --seed 42   # or: make se
 
 | What | URL |
 |---|---|
-| App | http://localhost:8000 |
+| App (Django today; the Next.js frontend will be a separate service) | http://localhost:8000 |
 | Test inbox (Mailpit) | http://localhost:8025 |
+
+Port 8000 is the Django app for now. Once the Next.js frontend lands it runs as a separate service
+on its own port, and Django stays the API behind it.
 
 `docker compose up` starts the database, runs the migrations once, then starts the web server and the
 background worker (django-q2). The worker does not auto-reload: after changing task code run
@@ -33,8 +36,9 @@ To start completely fresh (this deletes all local data): `make reset`, or
 
 ## Stack
 
-Python 3.12, Django 5.2, HTMX, Bootstrap 5 (no JavaScript build step), PostgreSQL + pgvector,
+Frontend: Next.js with shadcn/ui. Backend: Python 3.12, Django 5.2 (REST API), PostgreSQL + pgvector,
 django-q2, Groq free tier for AI, a local embedding model for similar issues.
+See `docs/decisions/0002-nextjs-frontend-and-api.md`.
 
 ## Working on the project
 

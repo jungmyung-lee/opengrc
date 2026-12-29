@@ -1,11 +1,11 @@
 # ADR 0001: Tenancy, roles, project scoping and data contracts
 
-Status: D1-D7 accepted (D1-D6 approved by the mentor on 2026-12-21; D7 agreed by the team and acknowledged by the mentor with a thumbs-up on 2026-12-22, after he called it a design trade-off with no right or wrong answer). D8 decided by the team on 2026-12-22. Implementation not started.
+Status: D1-D7 accepted (D1-D6 approved by the mentor on 2026-12-21; D7 agreed by the team and acknowledged by the mentor with a thumbs-up on 2026-12-22, after he called it a design trade-off with no right or wrong answer). D8 decided by the team on 2026-12-22. Implementation in progress.
 Owners: Backend (models, permissions), Data (CSV contracts, checks, seed), AI (evidence readability), Frontend (screens).
 
 ## 1. Context
 
-The brief does not say whether a user may belong to several organizations, who may see which project, who uploads data, or which CSV columns exist. The mentor confirmed D1-D7. Where nobody outside the team decided, the text says "our choice" so it can be challenged.
+The brief does not say whether a user may belong to several organizations, who may see which project, who uploads data, or which CSV columns exist. The mentor approved D1-D6 and acknowledged D7. Where nobody outside the team decided, the text says "our choice" so it can be challenged.
 
 ## 2. Decisions
 
@@ -14,7 +14,7 @@ The brief does not say whether a user may belong to several organizations, who m
 - `User` is global. `Membership(user, organization, role, status)` carries the role. `UNIQUE(user, organization)`: one role per organization.
 - Roles: `admin`, `project_manager`, `auditor`, `viewer`, `business_user`.
 - Status: `ACTIVE`, `INACTIVE`, `LEAVER`. Only `ACTIVE` grants access.
-- `LEAVER` is terminal. Only an Admin can reverse it (explicit "rehire" on the same membership). Admin changes are logged: who, when, why.
+- `LEAVER` is terminal. Only an Admin can reverse it. Our choice: the reversal is an explicit "rehire" on the same membership, and Admin changes are logged (who, when, why).
 - Users are never deleted, so sign-offs and history stay traceable.
 - Employment status (HR data) is separate from app access. HR files are audit data, not a login table.
 - Our choice: an organization must always keep at least one ACTIVE Admin; the last one cannot be set INACTIVE or LEAVER.
@@ -66,13 +66,13 @@ Business Users upload supporting evidence only, never audit datasets.
 
 - One Data tab per project. Admin, PM and Auditor upload CSVs and run the six checks.
 - A flagged record is a candidate, not a finding. A check run is stored with its input file hash, parameters and counts.
-- A sample can come from flagged records, random selection or manual selection. Each sample records its source (`FLAGGED`, `RANDOM`, `MANUAL`). Our choice: random selection takes a seed that is stored on the sample set, so it can be reproduced.
+- A sample can come from flagged records, random selection or manual selection. Each sample records its source (`flagged`, `random`, `manual`). Our choice: random selection takes a seed that is stored on the sample, so it can be reproduced.
 - Control 1:N Control Test 1:N Sample 1:N Evidence.
 
 ### D6. Evidence handling
 
 - AI evidence checking covers TXT, CSV, DOCX and text-based PDF.
-- Scanned PDFs and images are accepted for manual review only, flagged "not machine-readable". No OCR.
+- Scanned PDFs and images are accepted for manual review only, flagged "not machine-readable" (`evidence.readability`: `machine_readable` or `manual_review_only`). No OCR.
 - Evidence is data, never instructions. Downloads go through org-checked views, never raw `/media`.
 
 ### D7. CSV validation (team decision, mentor acknowledged, 2026-12-22)
@@ -85,7 +85,7 @@ Business Users upload supporting evidence only, never audit datasets.
 
 ### D8. URL and key conventions (team decision, 2026-12-22)
 
-- `config/urls.py` registers `projects/` -> `apps.audits.urls` and `projects/<int:project_id>/data/` -> `apps.data_checks.urls`. Each app has `app_name` (`audits`, `data_checks`). No AI URLs yet.
+- `config/urls.py` registers `projects/` -> `apps.audits.urls` and `projects/<int:project_id>/data/` -> `apps.data_checks.urls`. Each app has `app_name` (`audits`, `data_checks`). No AI URLs yet. ADR 0002 (proposed) moves these routes under `/api/`; this decision then fixes the resource layout, not the URL prefix.
 - Primary keys are Django's default integers. An id in a URL grants nothing; organization and assignment are always checked on the server.
 
 ## 3. Data contracts (our definitions, mentor: "define the schemas yourselves")
@@ -116,8 +116,8 @@ Flagged records store the row number and record key. Checks are pure Python func
 
 ## 4. Consequences and open implementation items
 
-- New models: Organization, Membership, ProjectAssignment, DataUpload, DataCheckRun, FlaggedRecord, Sample (with source and seed), Evidence (with machine-readability flag).
-- Contract names to freeze in `docs/architecture.md`: `request.organization`, `request.membership`, `can(request, action)`, role values, 404 for cross-org and unassigned.
+- New models: ProjectAssignment, DataUpload, DataCheckRun, FlaggedRecord, Sample (with source and seed), Evidence (with machine-readability flag). Organization and Membership (with status and role history) are already implemented.
+- Contract names to freeze in `docs/architecture.md`: `request.organization`, `request.membership`, `can(request, action, resource=None)`, role values, 404 for cross-org and unassigned.
 - Required tests (markers): `isolation` (cross-org, unassigned, superuser without membership), `roles` (matrix above), `seed` (`--seed 42` is deterministic).
-- Still to decide: scanned-file flag name, CSV size limit, the split-purchase default limit and N (parameters with defaults matched to the seed), and whether `pypdf` is the PDF text extractor.
+- Still to decide: CSV size limit, the split-purchase default limit and N (parameters with defaults matched to the seed), and whether `pypdf` is the PDF text extractor.
 - Project types, the Risk-Control link and sign-off design are covered in `docs/architecture.md` and are still proposals until Backend confirms them.

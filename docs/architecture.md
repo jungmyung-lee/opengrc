@@ -3,29 +3,30 @@
 > Owner: Backend (everyone adds their section). Keep it short and accurate.
 >
 > Status legend: **Decided** = confirmed by the mentor or the team (see `docs/decisions/`). **Proposed** = our current plan, not yet confirmed. **TBD** = nobody has decided yet.
-> Decision records: [ADR 0001](decisions/0001-tenancy-roles-data-contracts.md).
+> Decision records: [ADR 0001](decisions/0001-tenancy-roles-data-contracts.md), [ADR 0002](decisions/0002-nextjs-frontend-and-api.md).
 
 ## Overview
 
-openGRC is a self-hosted internal audit application. It is a server-rendered Django app (Django templates, HTMX, Bootstrap 5, no JavaScript build step). Everything runs from `docker compose up`.
+openGRC is a self-hosted internal audit application. The frontend is a Next.js app with shadcn/ui (Decided: mentor, 2026-12-24/25); the backend is a Django REST API (Proposed, ADR 0002). The Django admin stays as the operator tool. Everything runs from `docker compose up`.
 
 ```
- browser ──HTTP──> web (Django, gunicorn)  ──SQL──>  db (PostgreSQL 16 + pgvector)
-                      │  ▲                              ▲
-                      │  └── mail ──> mailpit           │
-                      └── queue (django-q2, ORM broker) ┘
-                                   │
-                          worker (manage.py qcluster)  ──> Groq (AI calls only)
+ browser ──HTTP──> frontend (Next.js) ──/api/*──> web (Django API, gunicorn) ──SQL──> db (PostgreSQL 16 + pgvector)
+                                                    │  ▲                                  ▲
+                                                    │  └── mail ──> mailpit               │
+                                                    └── queue (django-q2, ORM broker) ────┘
+                                                                  │
+                                                         worker (manage.py qcluster) ──> Groq (AI calls only)
 ```
 
 | Service | Role |
 |---|---|
-| `web` | Django application |
+| `frontend` | Next.js app (shadcn/ui). Sends `/api/*` to `web` through a same-origin proxy (Proposed, added with the first frontend PR) |
+| `web` | Django: REST API under `/api/` and the Django admin |
 | `worker` | django-q2 cluster: reminders, AI calls, long jobs |
 | `db` | PostgreSQL 16 with pgvector (also used as the django-q2 broker) |
 | `mailpit` | local test inbox for reminder emails |
 
-Layout (Decided): `config/` settings and root URLs; `apps/accounts` (users, organizations, memberships); `apps/audits` (projects and the audit flow); `apps/data_checks` (CSV data checks); `ai/` (a top-level Django app, **not** `apps/ai/`); `templates/`, `static/`. Core audit features work without AI; AI only suggests.
+Layout (Decided): `config/` settings and root URLs; `apps/accounts` (users, organizations, memberships); `apps/audits` (projects and the audit flow); `apps/data_checks` (CSV data checks); `ai/` (a top-level Django app, **not** `apps/ai/`); `frontend/` (the Next.js app; `templates/` and `static/` only serve the Django admin and emails). Core audit features work without AI; AI only suggests.
 
 ## Multi-tenancy and roles
 
@@ -34,13 +35,13 @@ Layout (Decided): `config/` settings and root URLs; `apps/accounts` (users, orga
 **Model.** `User` is global. `Membership(user, organization, role, status)` carries the role, with `UNIQUE(user, organization)`. A user may belong to several organizations and has one role in each.
 
 - Roles: `admin`, `project_manager`, `auditor`, `viewer`, `business_user`. Admin is an organization-level role.
-- Status: `active`, `inactive`, `leaver`. Only `active` grants access.
+- Status: `ACTIVE`, `INACTIVE`, `LEAVER`. Only `ACTIVE` grants access.
 - `leaver` is terminal; only an Admin can reverse it (explicit rehire on the same membership). Every status change records who, when and why.
 - Users are never deleted, so sign-offs and history stay traceable.
 - Employment status in HR data is separate from app access. HR files are audit data, not a login table.
 - An organization must keep at least one `active` Admin (our choice).
 
-**Active organization.** Stored in the session. One active membership: the user goes straight in. Several: an organization picker. On every request the membership is re-checked in the database, so a user who is set to `inactive` or `leaver` loses access immediately.
+**Active organization.** Stored in the session. One active membership: the user goes straight in. Several: an organization picker (a frontend screen backed by the API). On every request the membership is re-checked in the database, so a user who is set to `inactive` or `leaver` loses access immediately.
 
 **Scoping.**
 - Every query is scoped to `request.organization`. The organization id never comes from the URL or a form.
@@ -48,7 +49,7 @@ Layout (Decided): `config/` settings and root URLs; `apps/accounts` (users, orga
 - Admin sees every project of the organization. Project Manager, Auditor and Viewer see only projects they are assigned to (`ProjectAssignment(project, membership)`). Business User sees only issues and actions assigned to them.
 - Child records are reached only through an assigned project (`project__organization` plus the assignment check). An unassigned project in the same organization also returns 404 (our choice). A Project Manager who creates a project is assigned to it automatically (our choice).
 
-**Permissions.** Deny by default. One function, `can(request, action)`, decides every action; views and templates use it, never ad-hoc role checks. Nobody signs off their own work, Admin included. Accepting an AI suggestion follows the permission of the action it creates.
+**Permissions.** Deny by default. One function, `can(request, action)`, decides every action; API views use it, never ad-hoc role checks. The frontend only mirrors the result to show or hide controls; it never decides access (see "Frontend and API"). Nobody signs off their own work, Admin included. Accepting an AI suggestion follows the permission of the action it creates.
 
 **Superuser.** The Django superuser is for platform administration only. The app never reads `is_superuser`; a superuser without a membership sees nothing in the app. The Django admin is an operator tool, not the organization admin UI.
 
@@ -62,9 +63,23 @@ Tests: `@pytest.mark.isolation` (cross-organization, unassigned, superuser witho
 
 **Decided by the team** (not specified by the brief).
 
-- `config/urls.py` registers `projects/` -> `apps.audits.urls` and `projects/<int:project_id>/data/` -> `apps.data_checks.urls`. Each app has `app_name` (`audits`, `data_checks`), so templates use names like `{% url 'data_checks:upload' project_id=10 %}`.
+- `config/urls.py` registers `projects/` -> `apps.audits.urls` and `projects/<int:project_id>/data/` -> `apps.data_checks.urls`. Each app has `app_name` (`audits`, `data_checks`) for URL reversing. These are API paths under the `/api/` prefix (Proposed, ADR 0002), for example `/api/projects/<id>/data/`. Browser page routes belong to the Next.js app and are chosen by Frontend.
 - AI has no URLs yet; it starts as service-level code.
 - Primary keys are Django's default integers. A project id in the URL grants nothing: the server checks organization and assignment every time.
+
+## Frontend and API
+
+**Next.js + shadcn/ui is Decided** (mentor). The rest is **Proposed** and waits for Backend and Frontend to agree (ADR 0002).
+
+- **Frontend.** Next.js (TypeScript) with shadcn/ui, in `frontend/`. It holds screens, forms and the API client. It holds no business rules and no secrets.
+- **API.** Django REST framework, JSON, everything under `/api/`. The conventions of ADR 0001 D8 (flat URLs, integer ids) apply under that prefix.
+- **Sign-in.** The Django session cookie. Next.js forwards `/api/*` to `web`, so the browser sees one origin: no CORS. CSRF uses Django's cookie plus the `X-CSRFToken` header. Endpoints: login, logout, `GET /api/me/` (user, memberships, active organization, role) and switch organization.
+- **Permissions.** The server checks `can(request, action)` on every endpoint. For screens, responses include what the current user may do (for example a list of allowed actions), so the UI can hide buttons. Hiding a button is a convenience, never the protection.
+- **Errors.** JSON `{"detail": ...}`. 401 not signed in. 404 for another organization's record and for an unassigned project (so existence is not leaked). 403 only when the record is visible but the action is not allowed. 400 with field errors for invalid input.
+- **AI.** An endpoint queues the run and returns the `AIRun` id; the screen polls the run until it is done. Nothing is saved until the user accepts or edits the suggestion through an explicit endpoint. AI text is shown as text (React escapes by default; never use `dangerouslySetInnerHTML` for AI output or evidence).
+- **Downloads.** Evidence, CSV and Word/Excel report downloads are API endpoints that check organization and assignment, like every other endpoint.
+- **Django admin.** Stays at `/admin/` on `web`, server-rendered, for operators only.
+- **Tests and CI.** Isolation and role tests (`@pytest.mark.isolation`, `@pytest.mark.roles`) cover API endpoints. A CI job for `frontend/` runs lint, type check and build. The 70% per-app coverage rule stays for the Django apps.
 
 ## Project types (configuration)
 
@@ -129,8 +144,11 @@ The diagram is drawn from [erd.dbml](erd.dbml); paste that file into dbdiagram.i
 
 1. App skeletons, settings, URL registration (so Frontend, Data and AI can start).
 2. Organization and Membership.
-3. Active-organization middleware, `can()`, scoped queryset helper, login and organization picker, isolation and role tests.
-4. ProjectType, Project, ProjectAssignment.
-5. Objective, Risk, Control (and their link).
-6. ControlTest, Sample, Evidence, sign-off.
-7. Issue, Action, reminders, report export.
+3. Active-organization middleware, `can()`, scoped queryset helper, isolation and role tests.
+4. API base (see "Frontend and API"): Django REST framework, `/api/` prefix, error format, CSRF, login, logout, `GET /api/me/`, switch organization.
+5. ProjectType, Project, ProjectAssignment.
+6. Objective, Risk, Control (and their link).
+7. ControlTest, Sample, Evidence, sign-off.
+8. Issue, Action, reminders, report export.
+
+Frontend works in parallel against the contract in ADR 0002: app skeleton and shadcn/ui first, then the login and organization picker screens once step 4 exists, then one screen per step after it.
