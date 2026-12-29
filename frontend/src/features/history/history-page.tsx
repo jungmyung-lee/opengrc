@@ -1,40 +1,42 @@
 "use client";
-
 import { ActivityRow } from "@/components/ui/display";
+import type { WorkspaceData } from "@/lib/api/client";
 
-export function HistoryPage() {
+export function ActivityFeed({
+    data,
+    limit,
+}: {
+    data: WorkspaceData;
+    limit?: number;
+}) {
+    if (!data.activity.length)
+        return <p className="empty-inline">No recent activity.</p>;
+    return data.activity.slice(0, limit).map((event, index) => {
+        const actor = data.memberships.find((m) => m.id === event.actorId);
+        const name = actor?.name ?? "Member";
+        const project = data.projects.find((p) => p.id === event.projectId);
+        return (
+            <ActivityRow
+                key={event.when + "-" + index}
+                name={name}
+                initials={name
+                    .split(" ")
+                    .map((n) => n[0])
+                    .join("")}
+                text={event.description}
+                meta={`${project?.name ?? "Organization"} · ${new Date(event.when).toLocaleString("en-US")}`}
+                tone={["blue", "green", "amber"][index % 3]}
+            />
+        );
+    });
+}
+export function HistoryPage({ data }: { data: WorkspaceData }) {
     return (
         <section className="panel history-panel">
             <div className="panel-heading">
-                <div>
-                    <h2>Recent activity</h2>
-                    <p>
-                        Read-only activity examples from connected synthetic
-                        records
-                    </p>
-                </div>
+                <h2>Recent activity</h2>
             </div>
-            <ActivityRow
-                initials="JL"
-                name="Jordan Lee"
-                text="submitted AP-CTL-04 for sign-off"
-                meta="FY26 Procurement & Payables Review · Today, 10:24 AM"
-                tone="blue"
-            />
-            <ActivityRow
-                initials="AM"
-                name="Alex Morgan"
-                text="updated a remediation action"
-                meta="Accounts Payable Controls · Yesterday, 4:10 PM"
-                tone="green"
-            />
-            <ActivityRow
-                initials="SK"
-                name="Sam Kim"
-                text="switched the demo workspace to active review"
-                meta="Employee Access Review · Jun 2, 2026"
-                tone="amber"
-            />
+            <ActivityFeed data={data} />
         </section>
     );
 }

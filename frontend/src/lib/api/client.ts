@@ -15,7 +15,42 @@ export interface Session {
     accounts: Account[];
     activeId: Id | null;
 }
+export type Permission =
+    | "view_projects"
+    | "create_projects"
+    | "assign_project_team"
+    | "manage_memberships"
+    | "manage_organization_settings"
+    | "view_ai_run_log"
+    | "view_change_history"
+    | "manage_risks_controls"
+    | "write_issues"
+    | "verify_actions"
+    | "close_actions"
+    | "update_assigned_actions";
+export interface TeamOptions {
+    add: Id[];
+    remove: Id[];
+}
+export interface WorkspaceData extends DemoData {
+    allowed: Permission[];
+    teams: Record<Id, TeamOptions>;
+    transitions: Record<Id, Action["status"]>;
+    reviewable: Id[];
+    previewAccounts?: Membership[];
+}
+export type MemberUpdate =
+    | { kind: "status"; status: "ACTIVE" | "INACTIVE" | "LEAVER" }
+    | { kind: "role"; role: Membership["role"] }
+    | { kind: "rehire" };
 export type Change =
+    | {
+          kind: "team";
+          projectId: Id;
+          membershipId: Id;
+          operation: "assign" | "remove";
+      }
+    | { kind: "membership"; id: Id; update: MemberUpdate; reason: string }
     | {
           kind: "create";
           project: ProjectDraft;
@@ -28,7 +63,7 @@ export type Change =
           state: Suggestion["state"];
       };
 export interface Client {
-    workspace(accountId: Id, signal?: AbortSignal): Promise<DemoData>;
+    workspace(accountId: Id, signal?: AbortSignal): Promise<WorkspaceData>;
     change(accountId: Id, command: Change): Promise<void>;
     demo?: {
         preview(membershipId: Id): Promise<Session>;

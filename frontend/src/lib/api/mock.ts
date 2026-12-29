@@ -1,4 +1,6 @@
-import { ratingFor, typeFor, validateConfiguration } from "@/lib/project-types";
+import { scope } from "./mock-access";
+import { changeMember } from "./mock-members";
+import { validateConfiguration } from "@/lib/project-types";
 import { readDemo, writeDemo, resetDemo } from "@/lib/mock-store";
 import type { DemoData, Id } from "@/lib/domain";
 import type { Client, Session } from "./client";
@@ -60,49 +62,7 @@ function currentScope(activeId: Id) {
         (a) => a.id === activeId && a.id === session.activeId,
     );
     if (!actor) throw new ApiError(403);
-    const org = actor.organizationId;
-    const projects = data.projects.filter(
-        (p) =>
-            p.organizationId === org &&
-            (actor.role === "admin" ||
-                (actor.role !== "business_user" && p.ownerId === actor.id)),
-    );
-    const ids = new Set(projects.map((p) => p.id));
-    const orgIds = new Set(
-        data.projects.filter((p) => p.organizationId === org).map((p) => p.id),
-    );
-    const issues = data.issues.filter((i) =>
-        actor.role === "business_user"
-            ? orgIds.has(i.projectId) && i.assigneeId === actor.id
-            : ids.has(i.projectId),
-    );
-    const view: DemoData = {
-        organizations: [actor.organization],
-        memberships: data.memberships.filter((m) => m.organizationId === org),
-        projects,
-        projectTypes:
-            actor.role === "business_user"
-                ? []
-                : data.projectTypes.filter((t) => t.organizationId === org),
-        issues: issues.map((i) => {
-            const project = data.projects.find((p) => p.id === i.projectId);
-            return {
-                ...i,
-                rating: ratingFor(
-                    project && typeFor(data.projectTypes, project),
-                    i.severity,
-                ),
-            };
-        }),
-        tests: data.tests.filter((t) => ids.has(t.projectId)),
-        actions: data.actions.filter(
-            (a) =>
-                issues.some((i) => i.id === a.issueId) &&
-                (actor.role !== "business_user" || a.ownerId === actor.id),
-        ),
-        suggestions: data.suggestions.filter((s) => ids.has(s.projectId)),
-    };
-    return { data, view, actor };
+    return { data, view: scope(data, actor), actor };
 }
 
 export const demoClient: Client = {
@@ -130,7 +90,7 @@ export const demoClient: Client = {
         const { data, view, actor } = currentScope(activeId);
         switch (command.kind) {
             case "create": {
-                if (!["admin", "project_manager"].includes(actor.role))
+                if (!view.allowed.includes("create_projects"))
                     throw new ApiError(403);
                 const type = view.projectTypes.find(
                     (t) => t.id === command.project.typeId,
@@ -141,6 +101,9 @@ export const demoClient: Client = {
                 data.projects = [
                     {
                         ...command.project,
+                        name: command.project.name.trim(),
+                        memberIds:
+                            actor.role === "project_manager" ? [actor.id] : [],
                         id: "p-" + crypto.randomUUID(),
                         organizationId: actor.organizationId,
                         ownerId: actor.id,
@@ -149,11 +112,64 @@ export const demoClient: Client = {
                     },
                     ...data.projects,
                 ];
+                data.activity.unshift({
+                    organizationId: actor.organizationId,
+                    actorId: actor.id,
+                    projectId: data.projects[0].id,
+                    description: "created the project",
+                    when: new Date().toISOString(),
+                });
+                break;
+            }
+            case "membership": {
+                data.activity.unshift(changeMember(view, actor, command));
+                break;
+            }
+            case "team": {
+                const project = view.projects.find(
+                    (p) => p.id === command.projectId,
+                );
+                if (!project) throw new ApiError(404);
+                const team = view.teams[project.id];
+                if (!team) throw new ApiError(403);
+                const member = view.memberships.find(
+                    (m) => m.id === command.membershipId,
+                );
+                if (!member) throw new ApiError(404);
+                if (command.operation === "assign") {
+                    if (!team.add.includes(member.id))
+                        throw new ApiError(
+                            400,
+                            "Choose an eligible member who is not already assigned.",
+                        );
+                    project.memberIds.push(member.id);
+                } else {
+                    if (!team.remove.includes(member.id))
+                        throw new ApiError(404);
+                    project.memberIds = project.memberIds.filter(
+                        (id) => id !== member.id,
+                    );
+                }
+                data.activity.unshift({
+                    organizationId: actor.organizationId,
+                    actorId: actor.id,
+                    projectId: project.id,
+                    description:
+                        (command.operation === "assign"
+                            ? "assigned "
+                            : "removed ") + member.name,
+                    when: new Date().toISOString(),
+                });
                 break;
             }
             case "action":
                 if (!view.actions.some((a) => a.id === command.id))
                     throw new ApiError(404);
+                if (
+                    !view.transitions[command.id] ||
+                    view.transitions[command.id] !== command.status
+                )
+                    throw new ApiError(403);
                 data.actions = data.actions.map((a) =>
                     a.id === command.id ? { ...a, status: command.status } : a,
                 );
@@ -161,6 +177,8 @@ export const demoClient: Client = {
             case "suggestion":
                 if (!view.suggestions.some((s) => s.id === command.id))
                     throw new ApiError(404);
+                if (!view.reviewable.includes(command.id))
+                    throw new ApiError(403);
                 data.suggestions = data.suggestions.map((s) =>
                     s.id === command.id
                         ? { ...s, state: command.state, edited: command.edited }

@@ -12,11 +12,11 @@ import {
     Search,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { Action, DemoData } from "@/lib/domain";
-import type { Account, Change } from "@/lib/api/client";
+import type { Action } from "@/lib/domain";
+import type { Account, Change, WorkspaceData } from "@/lib/api/client";
 import { errorText } from "@/lib/api/http";
 import { AppSidebar } from "@/components/layout/app-sidebar";
-import { nav, type Page } from "@/components/layout/navigation";
+import { visibleNavigation, type Page } from "@/components/layout/navigation";
 import { Button } from "@/components/ui/button";
 import { ProjectForm } from "@/features/projects/project-form";
 import { typeFor } from "@/lib/project-types";
@@ -41,7 +41,7 @@ export function Workspace({
     save,
     problem,
 }: {
-    data: DemoData;
+    data: WorkspaceData;
     member: Account;
     accounts: Account[];
     logout: () => void;
@@ -51,8 +51,13 @@ export function Workspace({
     save: (command: Change) => Promise<void>;
     problem: string;
 }) {
-    const { role, organization, organizationId: orgId } = member;
-    const [page, setPage] = useState<Page>("dashboard");
+    const { organization, organizationId: orgId } = member;
+    const [requestedPage, setPage] = useState<Page>("dashboard");
+    const nav = visibleNavigation(data.allowed);
+    const page = nav.some((n) => n.id === requestedPage)
+        ? requestedPage
+        : "dashboard";
+    const portfolio = data.allowed.includes("view_projects");
     const [query, setQuery] = useState("");
     const [showNew, setShowNew] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -60,7 +65,7 @@ export function Workspace({
     useEffect(() => {
         document.scrollingElement?.scrollTo({ top: 0 });
     }, [page]);
-    const canCreateProject = role === "admin" || role === "project_manager";
+    const canCreateProject = data.allowed.includes("create_projects");
     const {
         memberships: members,
         projects: visibleProjects,
@@ -100,14 +105,8 @@ export function Workspace({
         [visibleProjects, tests, issues, actions],
     );
     async function updateAction(action: Action) {
-        const sequence: Action["status"][] = [
-            "open",
-            "submitted",
-            "verified",
-            "closed",
-        ];
-        const next =
-            sequence[(sequence.indexOf(action.status) + 1) % sequence.length];
+        const next = data.transitions[action.id];
+        if (!next) return;
         try {
             await save({ kind: "action", id: action.id, status: next });
             toast.success(`Action marked ${format(next).toLowerCase()}`);
@@ -123,6 +122,7 @@ export function Workspace({
                 Skip to content
             </a>
             <AppSidebar
+                nav={nav}
                 mobileOpen={mobileOpen}
                 setMobileOpen={setMobileOpen}
                 orgId={orgId}
@@ -135,7 +135,7 @@ export function Workspace({
                 selectMember={preview}
                 logout={logout}
                 organizations={accounts.map((a) => a.organization)}
-                memberships={members}
+                memberships={data.previewAccounts ?? members}
                 member={member}
                 page={page}
                 setPage={setPage}
@@ -174,18 +174,20 @@ export function Workspace({
                     </div>
                     <b className="mobile-brand">openGRC</b>
                     <div className="top-actions">
-                        <label className="global-search">
-                            <Search size={15} />
-                            <input
-                                value={query}
-                                onChange={(e) => {
-                                    setQuery(e.target.value);
-                                    setPage("projects");
-                                }}
-                                placeholder="Search projects"
-                                aria-label="Search projects"
-                            />
-                        </label>
+                        {portfolio && (
+                            <label className="global-search">
+                                <Search size={15} />
+                                <input
+                                    value={query}
+                                    onChange={(e) => {
+                                        setQuery(e.target.value);
+                                        setPage("projects");
+                                    }}
+                                    placeholder="Search projects"
+                                    aria-label="Search projects"
+                                />
+                            </label>
+                        )}
                         <button
                             className="icon-btn"
                             title="Notifications"
@@ -233,7 +235,7 @@ export function Workspace({
                             </h1>
                             <p className="page-subtitle">
                                 {page === "dashboard"
-                                    ? role === "business_user"
+                                    ? !portfolio
                                         ? "Your remediation work and next steps."
                                         : "Here’s what is moving across your audit portfolio."
                                     : page === "projects"
@@ -249,29 +251,26 @@ export function Workspace({
                                     <Plus size={16} /> New project
                                 </Button>
                             )}
-                            {page === "dashboard" &&
-                                role !== "business_user" && (
-                                    <Button onClick={() => setPage("projects")}>
-                                        <BriefcaseBusiness size={15} /> View
-                                        projects
-                                    </Button>
-                                )}
+                            {page === "dashboard" && portfolio && (
+                                <Button onClick={() => setPage("projects")}>
+                                    <BriefcaseBusiness size={15} /> View
+                                    projects
+                                </Button>
+                            )}
                         </div>
                     </div>
                     {page === "dashboard" && (
                         <Dashboard
-                            types={data.projectTypes}
-                            role={role}
-                            members={members}
-                            projects={visibleProjects}
-                            issues={issues}
-                            actions={actions}
+                            access={data}
+                            onUpdate={updateAction}
                             metrics={metrics}
                             setPage={setPage}
                         />
                     )}
                     {page === "projects" && (
                         <ProjectPage
+                            teams={data.teams}
+                            save={save}
                             types={data.projectTypes}
                             projects={filteredProjects}
                             members={members}
@@ -293,6 +292,7 @@ export function Workspace({
                     )}
                     {page === "actions" && (
                         <ActionPage
+                            transitions={data.transitions}
                             actions={actions}
                             issues={issues}
                             members={members}
@@ -300,10 +300,10 @@ export function Workspace({
                         />
                     )}
                     {page === "members" && (
-                        <MembersPage members={members} role={role} />
+                        <MembersPage members={members} save={save} />
                     )}
                     {page === "ai" && <AIPage data={data} save={save} />}
-                    {page === "history" && <HistoryPage />}
+                    {page === "history" && <HistoryPage data={data} />}
                     {page === "settings" && (
                         <SettingsPage org={organization} onReset={reset} />
                     )}

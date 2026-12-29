@@ -50,6 +50,12 @@ Domain interfaces and enum values live in `src/lib/domain.ts`; connected synthet
 
 The synthetic configurations in `src/lib/api/mock-types.ts` are frontend examples. Project types belong to one organization. Select a type in **New project** to change the labels, integer rating scale, test rounds and custom fields. Changing types clears incompatible inputs. Expand the type in the project register to review the saved values.
 
+## Access and project teams
+
+The mock adapter mirrors the ADR 0001 matrix and checks the active membership again on each operation. Django remains responsible for enforcing permissions in live mode. Admins can manage memberships, including role changes, status changes and explicit rehire with reasons. Admins and assigned project managers can open **Team** on the project register. Assignment, removal and membership changes appear in the scoped activity log. A project manager who creates a project is assigned automatically.
+
+The project team removal control and the sample action transitions are mock workflows pending the API contracts. Review actions and navigation come from the client view model. Business users see their own issues and actions. They have no project register or project search.
+
 ## Folder map
 
 - `src/app/`: Next.js route and global styles.
