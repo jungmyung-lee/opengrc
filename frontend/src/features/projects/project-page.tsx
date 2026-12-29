@@ -4,6 +4,7 @@ import { Filter, MoreHorizontal, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { Membership, Project } from "@/lib/domain";
 import { format, shortDate } from "@/lib/format";
+import { Button } from "@/components/ui/button";
 import { Status, Empty } from "@/components/ui/display";
 
 export function ProjectPage({
@@ -26,12 +27,9 @@ export function ProjectPage({
                     <h2>Project register</h2>
                     <p>Projects visible to the selected demo membership</p>
                 </div>
-                <button
-                    className="button secondary"
-                    onClick={() => setQuery("")}
-                >
+                <Button variant="outline" onClick={() => setQuery("")}>
                     <Filter size={14} /> Clear filters
-                </button>
+                </Button>
             </div>
             <div className="table-tools">
                 <label className="table-search">

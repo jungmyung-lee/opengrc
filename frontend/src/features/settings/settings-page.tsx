@@ -2,6 +2,7 @@
 
 import { ArrowDownToLine, Building2, CircleHelp } from "lucide-react";
 import type { DemoData } from "@/lib/domain";
+import { Button } from "@/components/ui/button";
 
 export function SettingsPage({
     org,
@@ -40,9 +41,9 @@ export function SettingsPage({
                     Reset local changes and restore the original demonstration
                     records.
                 </p>
-                <button className="button secondary" onClick={onReset}>
+                <Button variant="outline" onClick={onReset}>
                     Reset demo data
-                </button>
+                </Button>
                 <small className="settings-help">
                     Reset runs locally and does not contact a server.
                 </small>

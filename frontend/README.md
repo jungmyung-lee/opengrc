@@ -4,19 +4,25 @@ Standalone Next.js App Router frontend for a synthetic internal audit workspace.
 
 ## Stack
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, Lucide, TanStack Query/Table, React Hook Form, Zod, Recharts, Sonner, Vitest, and React Testing Library. The current screens use typed React state and an isolated mock store; TanStack dependencies are available for service-backed query hooks as feature screens are added.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Lucide, TanStack Query/Table, React Hook Form, Zod, Recharts, Sonner, Vitest, and React Testing Library. The current screens use typed React state and an isolated mock store. TanStack dependencies are available for service-backed query hooks as feature screens are added.
 
 ## Run locally
 
 Use Node.js 20.19 or later in the 20.x line, or Node.js 22.12 or later.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
 Open http://localhost:3000. Commands: `npm run lint`, `npm run typecheck`, `npm run build`.
 Development builds use `.next-dev`; production builds use `.next`, so running a production build does not replace files used by the development server.
+
+## Shared UI
+
+`components.json` configures [shadcn/ui](https://ui.shadcn.com/docs/installation/next) for the Next.js App Router, TypeScript and the New York style. Import `Button` and `Input` from `@/components/ui/button` and `@/components/ui/input`. The Tailwind theme in `src/app/globals.css` maps their colors to the workspace palette.
+
+From `frontend/`, run `npx shadcn@4.24.1 info` to inspect the setup. Preview additions with `npx shadcn@4.24.1 add label --dry-run`, then omit `--dry-run` to add the component. Review generated imports and use `cn` from `@/lib/utils` to merge classes on all supported Node versions.
 
 ## Demo accounts
 

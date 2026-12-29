@@ -1,6 +1,7 @@
 "use client";
 
 import { FolderKanban, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { format } from "@/lib/format";
 
 export function Status({ value }: { value: string }) {
@@ -58,9 +59,9 @@ export function Empty({
             <h3>{title}</h3>
             <p>{body}</p>
             {action && (
-                <button className="button secondary" onClick={action}>
+                <Button variant="outline" className="mt-4" onClick={action}>
                     <Plus size={14} /> Create project
-                </button>
+                </Button>
             )}
         </div>
     );

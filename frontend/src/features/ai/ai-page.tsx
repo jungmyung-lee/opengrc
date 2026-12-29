@@ -3,6 +3,7 @@
 import { Check, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import type { DemoData, Id } from "@/lib/domain";
+import { Button } from "@/components/ui/button";
 import { Status } from "@/components/ui/display";
 
 export function AIPage({
@@ -82,18 +83,17 @@ export function AIPage({
                             <span>
                                 Original payload stays preserved when you edit.
                             </span>
-                            <button
-                                className="button secondary"
+                            <Button
+                                variant="outline"
                                 onClick={() => decide(s.id, "rejected")}
                             >
                                 Reject
-                            </button>
-                            <button
-                                className="button primary"
+                            </Button>
+                            <Button
                                 onClick={() => decide(s.id, "accepted")}
                             >
                                 <Check size={14} /> Accept suggestion
-                            </button>
+                            </Button>
                         </div>
                     )}
                 </article>
