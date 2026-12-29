@@ -102,7 +102,7 @@ Everything in the history is visible to everyone, forever. Deleting a file in a 
 | Backend | users, organizations, roles, projects, the audit flow, reports | `apps/accounts/`, `apps/audits/`, `config/` |
 | Data | CSV data checks and their results, the seed command, planted problems, answer keys | `apps/data_checks/`, the seed command, `ai/eval/` data |
 | AI | AI runs and drafts, embeddings, prompts, schemas, scorer, `SCORES.md` | `ai/` (a top-level Django app, **not** `apps/ai/`), `docs/ai/` |
-| Frontend | templates, HTMX, Bootstrap, styling | `templates/`, `static/` |
+| Frontend | Next.js app, shadcn/ui components, styling, API client | `frontend/` |
 
 - **Each Django app has one owner.** Only the owner creates migrations for it. If you need a new column or table in someone else's app, ask in the team chat first.
 - **Shared hot spots:** `config/settings.py`, `config/urls.py`, `requirements*.in`. Keep changes there tiny and merge them quickly.
@@ -165,7 +165,8 @@ At the top of `.github/workflows/ci.yml` there is `STRICT: "false"`. While it is
 config/            Django project (settings, urls, wsgi)
 apps/<name>/       Django apps: accounts, audits, data_checks, ...
 ai/                Django app for AI (runs, drafts, embeddings), prompts, schemas, eval/, SCORES.md
-templates/ static/ Shared templates and static files (Bootstrap and HTMX are vendored here, no CDN, no build step)
+frontend/          Next.js app (TypeScript, shadcn/ui); calls the Django API under /api/
+templates/ static/ Django admin and email templates and static files only (no application pages)
 scripts/           Small helper scripts
 docs/              Architecture page, demo script, one page per AI feature (docs/ai/), user guide
 ```
