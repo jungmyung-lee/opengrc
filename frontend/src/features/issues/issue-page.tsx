@@ -49,17 +49,9 @@ export function IssuePage({
                                 </td>
                                 <td data-label="Severity">
                                     <span
-                                        className={`severity severity-${i.severity}`}
+                                        className={`severity severity-${i.rating?.tone ?? "unknown"}`}
                                     >
-                                        {
-                                            [
-                                                "",
-                                                "Low",
-                                                "Moderate",
-                                                "High",
-                                                "Critical",
-                                            ][i.severity]
-                                        }
+                                        {i.rating?.label ?? "Unrated"}
                                     </span>
                                 </td>
                                 <td data-label="Status">

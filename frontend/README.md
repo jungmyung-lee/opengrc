@@ -46,6 +46,10 @@ Set the server-only `DJANGO_API_ORIGIN` to the trusted Django origin to enable t
 
 Domain interfaces and enum values live in `src/lib/domain.ts`; connected synthetic records are seeded there. `src/lib/mock-store.ts` owns browser persistence and can be replaced by API service implementations. Membership actor references use string `Id` so bigint IDs can be serialized without JavaScript precision loss.
 
+## Project types
+
+The synthetic configurations in `src/lib/api/mock-types.ts` are frontend examples. Project types belong to one organization. Select a type in **New project** to change the labels, integer rating scale, test rounds and custom fields. Changing types clears incompatible inputs. Expand the type in the project register to review the saved values.
+
 ## Folder map
 
 - `src/app/`: Next.js route and global styles.

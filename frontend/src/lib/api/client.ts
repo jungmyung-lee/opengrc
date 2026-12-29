@@ -1,9 +1,9 @@
+import type { ProjectDraft } from "@/lib/project-types";
 import type {
     DemoData,
     Id,
     Membership,
     Organization,
-    Project,
     Action,
     Suggestion,
 } from "@/lib/domain";
@@ -18,7 +18,7 @@ export interface Session {
 export type Change =
     | {
           kind: "create";
-          project: Pick<Project, "name" | "type" | "start" | "end">;
+          project: ProjectDraft;
       }
     | { kind: "action"; id: Id; status: Action["status"] }
     | {

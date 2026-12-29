@@ -21,6 +21,19 @@ export function readDemo(): DemoData {
                 seed.suggestions.find((item) => item.id === s.id)?.projectId ??
                 "",
         }));
+        data.projectTypes ??= seed.projectTypes;
+        data.projects = data.projects.map((p) => {
+            const legacy = p as typeof p & { type?: string };
+            const typeId =
+                p.typeId ??
+                data.projectTypes.find(
+                    (t) =>
+                        t.organizationId === p.organizationId &&
+                        t.name === legacy.type,
+                )?.id ??
+                "";
+            return { ...p, typeId, customFields: p.customFields ?? {} };
+        });
         return data;
     } catch {
         return structuredClone(seed);

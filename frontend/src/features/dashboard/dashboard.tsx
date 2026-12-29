@@ -22,6 +22,7 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
+import { typeFor, type ProjectType } from "@/lib/project-types";
 import { toast } from "sonner";
 import type { Action, DemoData, Project, Role } from "@/lib/domain";
 import type { Page } from "@/components/layout/navigation";
@@ -33,6 +34,7 @@ export function Dashboard({
     role,
     members,
     projects,
+    types,
     issues,
     actions,
     metrics,
@@ -41,6 +43,7 @@ export function Dashboard({
     role: Role;
     members: DemoData["memberships"];
     projects: Project[];
+    types: ProjectType[];
     issues: DemoData["issues"];
     actions: Action[];
     metrics: {
@@ -105,23 +108,27 @@ export function Dashboard({
                 />
             </div>
         );
-    const pie = [
-        {
-            name: "Low",
-            value: issues.filter((i) => i.severity === 1).length,
-            color: "#85b8a7",
-        },
-        {
-            name: "Moderate",
-            value: issues.filter((i) => i.severity === 2).length,
-            color: "#e8bd68",
-        },
-        {
-            name: "High",
-            value: issues.filter((i) => i.severity >= 3).length,
-            color: "#e47c75",
-        },
-    ];
+    const colors = {
+        low: "#85b8a7",
+        medium: "#e8bd68",
+        high: "#e47c75",
+        critical: "#b93237",
+    };
+    const counts = new Map<
+        string,
+        { name: string; color: string; value: number }
+    >();
+    for (const issue of issues) {
+        const name = issue.rating?.label ?? "Unrated";
+        const group = counts.get(name) ?? {
+            name,
+            color: issue.rating ? colors[issue.rating.tone] : "#8695ac",
+            value: 0,
+        };
+        group.value += 1;
+        counts.set(name, group);
+    }
+    const pie = [...counts.values()];
     const trend = [
         { name: "Jan", plan: 22, actual: 18 },
         { name: "Feb", plan: 34, actual: 31 },
@@ -341,7 +348,8 @@ export function Dashboard({
                                                     {p.name}
                                                 </b>
                                                 <small className="cell-sub">
-                                                    {p.type}
+                                                    {typeFor(types, p)?.name ??
+                                                        "Configuration unavailable"}
                                                 </small>
                                             </td>
                                             <td className="portfolio-owner">

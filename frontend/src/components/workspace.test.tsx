@@ -35,6 +35,12 @@ beforeEach(() => {
             removeItem: (k: string) => items.delete(k),
         });
     }
+    HTMLDialogElement.prototype.showModal = function () {
+        this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+        this.open = false;
+    };
     // jsdom has no layout engine. Browser checks cover the chart dimensions.
     vi.stubGlobal(
         "ResizeObserver",
@@ -127,6 +133,42 @@ describe("session and membership selection", () => {
 });
 
 describe("workspace navigation", () => {
+    it("replaces fields and persists the selected scale and testing round", async () => {
+        await enter();
+        fireEvent.click(screen.getByRole("button", { name: "View projects" }));
+        fireEvent.click(screen.getByRole("button", { name: "New project" }));
+        const form = within(
+            screen.getByRole("dialog", { name: "Create audit project" }),
+        );
+        fireEvent.change(form.getByLabelText("Project name"), {
+            target: { value: "Privileged access" },
+        });
+        fireEvent.change(form.getByLabelText("Purchasing unit"), {
+            target: { value: "Old unit" },
+        });
+        fireEvent.change(form.getByRole("combobox", { name: "Project type" }), {
+            target: { value: "it" },
+        });
+        expect(form.queryByLabelText("Purchasing unit")).toBeNull();
+        fireEvent.change(form.getByLabelText(/System name/), {
+            target: { value: "Directory" },
+        });
+        fireEvent.change(form.getByRole("combobox", { name: "Exposure" }), {
+            target: { value: "3" },
+        });
+        fireEvent.change(form.getByRole("combobox", { name: "Test cycle" }), {
+            target: { value: "Retest" },
+        });
+        fireEvent.click(form.getByRole("button", { name: "Create project" }));
+        await screen.findByText("Privileged access");
+        const project = (await demoClient.workspace("m-alex")).projects[0];
+        expect(project).toMatchObject({
+            typeId: "it",
+            rating: 3,
+            round: "Retest",
+        });
+        expect(project.customFields).toEqual({ system: "Directory" });
+    });
     it("focuses the project name and only creates a project on submit", async () => {
         await enter();
         fireEvent.click(screen.getByRole("button", { name: "View projects" }));

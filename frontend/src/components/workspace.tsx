@@ -4,14 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import {
     Bell,
     BriefcaseBusiness,
-    FolderKanban,
     Menu,
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
     RotateCcw,
     Search,
-    X,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { Action, DemoData } from "@/lib/domain";
@@ -20,7 +18,8 @@ import { errorText } from "@/lib/api/http";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { nav, type Page } from "@/components/layout/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { ProjectForm } from "@/features/projects/project-form";
+import { typeFor } from "@/lib/project-types";
 import { format } from "@/lib/format";
 import { Dashboard } from "@/features/dashboard/dashboard";
 import { ProjectPage } from "@/features/projects/project-page";
@@ -58,8 +57,6 @@ export function Workspace({
     const [showNew, setShowNew] = useState(false);
     const [mobileOpen, setMobileOpen] = useState(false);
     const [collapsed, setCollapsed] = useState(false);
-    const [projectName, setProjectName] = useState("");
-    const [projectType, setProjectType] = useState("Procurement audit");
     useEffect(() => {
         document.scrollingElement?.scrollTo({ top: 0 });
     }, [page]);
@@ -73,7 +70,7 @@ export function Workspace({
     } = data;
     const pageTitle = nav.find((n) => n.id === page)?.label ?? "Dashboard";
     const filteredProjects = visibleProjects.filter((p) =>
-        `${p.name} ${p.type} ${p.status}`
+        `${p.name} ${typeFor(data.projectTypes, p)?.name ?? ""} ${p.status}`
             .toLowerCase()
             .includes(query.toLowerCase()),
     );
@@ -88,8 +85,11 @@ export function Workspace({
             closed: visibleProjects.filter((p) => p.status === "closed").length,
             submitted: tests.filter((t) => t.status === "submitted").length,
             open: issues.filter((i) => i.status !== "closed").length,
-            high: issues.filter((i) => i.severity >= 3 && i.status !== "closed")
-                .length,
+            high: issues.filter(
+                (i) =>
+                    ["high", "critical"].includes(i.rating?.tone ?? "") &&
+                    i.status !== "closed",
+            ).length,
             overdue: actions.filter(
                 (a) =>
                     a.dueDate < "2026-06-04" &&
@@ -99,28 +99,6 @@ export function Workspace({
         }),
         [visibleProjects, tests, issues, actions],
     );
-    async function createProject(e: React.FormEvent) {
-        e.preventDefault();
-        if (!projectName.trim()) return;
-        try {
-            await save({
-                kind: "create",
-                project: {
-                    name: projectName.trim(),
-                    type: projectType,
-                    start: "2026-06-01",
-                    end: "2026-09-30",
-                },
-            });
-            setProjectName("");
-            setShowNew(false);
-            setPage("projects");
-            setQuery("");
-            toast.success("Project created");
-        } catch (error) {
-            toast.error(errorText(error));
-        }
-    }
     async function updateAction(action: Action) {
         const sequence: Action["status"][] = [
             "open",
@@ -282,6 +260,7 @@ export function Workspace({
                     </div>
                     {page === "dashboard" && (
                         <Dashboard
+                            types={data.projectTypes}
                             role={role}
                             members={members}
                             projects={visibleProjects}
@@ -293,6 +272,7 @@ export function Workspace({
                     )}
                     {page === "projects" && (
                         <ProjectPage
+                            types={data.projectTypes}
                             projects={filteredProjects}
                             members={members}
                             query={query}
@@ -341,70 +321,19 @@ export function Workspace({
                     )}
                 </main>
             </section>
-            {showNew && (
-                <div
-                    className="modal-backdrop"
-                    role="presentation"
-                    onMouseDown={(e) => {
-                        if (e.target === e.currentTarget) setShowNew(false);
+            {showNew && canCreateProject && (
+                <ProjectForm
+                    types={data.projectTypes}
+                    organization={organization.name}
+                    close={() => setShowNew(false)}
+                    create={async (project) => {
+                        await save({ kind: "create", project });
+                        setShowNew(false);
+                        setQuery("");
+                        setPage("projects");
+                        toast.success("Project created");
                     }}
-                >
-                    <form
-                        className="modal"
-                        onSubmit={createProject}
-                        aria-labelledby="new-project-title"
-                    >
-                        <button
-                            type="button"
-                            className="modal-close"
-                            onClick={() => setShowNew(false)}
-                            aria-label="Close"
-                        >
-                            <X size={17} />
-                        </button>
-                        <span className="modal-icon">
-                            <FolderKanban size={19} />
-                        </span>
-                        <h2 id="new-project-title">Create audit project</h2>
-                        <p>Start a synthetic project in {organization.name}.</p>
-                        <label>
-                            Project name
-                            <Input
-                                className="h-[42px] md:text-base"
-                                required
-                                autoFocus
-                                value={projectName}
-                                onChange={(e) => setProjectName(e.target.value)}
-                                placeholder="e.g. FY26 Vendor Review"
-                            />
-                        </label>
-                        <label>
-                            Project type
-                            <select
-                                value={projectType}
-                                onChange={(e) => setProjectType(e.target.value)}
-                            >
-                                <option>Procurement audit</option>
-                                <option>Financial audit</option>
-                                <option>IT audit</option>
-                                <option>Vendor audit</option>
-                                <option>Operations audit</option>
-                            </select>
-                        </label>
-                        <div className="modal-actions">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setShowNew(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button type="submit">
-                                <Plus size={15} /> Create project
-                            </Button>
-                        </div>
-                    </form>
-                </div>
+                />
             )}
         </div>
     );

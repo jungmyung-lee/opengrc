@@ -1,3 +1,5 @@
+import type { ProjectType, Values, Rating } from "./project-types";
+import { mockTypes } from "./api/mock-types";
 export type Id = string;
 export type Role =
     "admin" | "project_manager" | "auditor" | "viewer" | "business_user";
@@ -26,7 +28,10 @@ export interface Membership {
 export interface Project {
     id: Id;
     organizationId: Id;
-    type: string;
+    typeId: Id;
+    customFields: Values;
+    rating?: number;
+    round?: string;
     name: string;
     status: ProjectStatus;
     start: string;
@@ -39,6 +44,7 @@ export interface Issue {
     projectId: Id;
     title: string;
     severity: number;
+    rating?: Rating;
     status: IssueStatus;
     assigneeId: Id;
     recommendation: string;
@@ -77,6 +83,7 @@ export interface DemoData {
     organizations: Organization[];
     memberships: Membership[];
     projects: Project[];
+    projectTypes: ProjectType[];
     issues: Issue[];
     actions: Action[];
     tests: Test[];
@@ -197,11 +204,13 @@ export const seed: DemoData = {
             status: "ACTIVE",
         },
     ],
+    projectTypes: mockTypes,
     projects: [
         {
             id: "p-proc",
             organizationId: "org-kestrel",
-            type: "Procurement audit",
+            typeId: "proc",
+            customFields: {},
             name: "FY26 Procurement & Payables Review",
             status: "fieldwork",
             start: "2026-03-01",
@@ -212,7 +221,8 @@ export const seed: DemoData = {
         {
             id: "p-ap",
             organizationId: "org-kestrel",
-            type: "Financial audit",
+            typeId: "finance",
+            customFields: {},
             name: "Accounts Payable Controls",
             status: "reporting",
             start: "2026-01-12",
@@ -223,7 +233,8 @@ export const seed: DemoData = {
         {
             id: "p-access",
             organizationId: "org-kestrel",
-            type: "IT audit",
+            typeId: "it",
+            customFields: { system: "Directory services" },
             name: "Employee Access Review",
             status: "planning",
             start: "2026-05-01",
@@ -234,7 +245,8 @@ export const seed: DemoData = {
         {
             id: "p-vendor",
             organizationId: "org-kestrel",
-            type: "Vendor audit",
+            typeId: "vendor",
+            customFields: {},
             name: "Third-party Due Diligence",
             status: "closed",
             start: "2025-10-01",
@@ -245,7 +257,8 @@ export const seed: DemoData = {
         {
             id: "p-north",
             organizationId: "org-northstar",
-            type: "Operations audit",
+            typeId: "operations",
+            customFields: {},
             name: "Manufacturing Quality Review",
             status: "fieldwork",
             start: "2026-04-01",
