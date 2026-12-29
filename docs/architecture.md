@@ -35,7 +35,7 @@ Layout (Decided): `config/` settings and root URLs; `apps/accounts` (users, orga
 **Model.** `User` is global. `Membership(user, organization, role, status)` carries the role, with `UNIQUE(user, organization)`. A user may belong to several organizations and has one role in each.
 
 - Roles: `admin`, `project_manager`, `auditor`, `viewer`, `business_user`. Admin is an organization-level role.
-- Status: `active`, `inactive`, `leaver`. Only `active` grants access.
+- Status: `ACTIVE`, `INACTIVE`, `LEAVER`. Only `ACTIVE` grants access.
 - `leaver` is terminal; only an Admin can reverse it (explicit rehire on the same membership). Every status change records who, when and why.
 - Users are never deleted, so sign-offs and history stay traceable.
 - Employment status in HR data is separate from app access. HR files are audit data, not a login table.
