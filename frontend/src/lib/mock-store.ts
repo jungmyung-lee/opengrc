@@ -4,7 +4,17 @@ export function readDemo(): DemoData {
     if (typeof window === "undefined") return seed;
     try {
         const raw = localStorage.getItem(KEY);
-        return raw ? (JSON.parse(raw) as DemoData) : seed;
+        if (!raw) return seed;
+        const data = JSON.parse(raw) as DemoData;
+        // Earlier demo snapshots only recorded membership IDs.
+        data.memberships = data.memberships.map((m) => ({
+            ...m,
+            userId:
+                m.userId ??
+                seed.memberships.find((item) => item.id === m.id)?.userId ??
+                m.id,
+        }));
+        return data;
     } catch {
         return seed;
     }
