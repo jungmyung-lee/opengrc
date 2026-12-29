@@ -4,7 +4,7 @@ Next.js App Router frontend for an internal audit workspace. The default demo ru
 
 ## Stack
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Lucide, TanStack Query/Table, React Hook Form, Zod, Recharts, Sonner, Vitest, and React Testing Library. The current screens use typed React state and an isolated mock store. TanStack dependencies are available for service-backed query hooks as feature screens are added.
+Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, Lucide, TanStack Query/Table, React Hook Form, Zod, Recharts, Sonner, Vitest, and React Testing Library. TanStack Query manages the session and organization-specific workspace. The mock adapter keeps synthetic records in browser storage. Playwright and axe check the production build in Chromium.
 
 ## Run locally
 
@@ -56,19 +56,38 @@ The mock adapter mirrors the ADR 0001 matrix and checks the active membership ag
 
 The project team removal control and the sample action transitions are mock workflows pending the API contracts. Review actions and navigation come from the client view model. Business users see their own issues and actions. They have no project register or project search.
 
+## OpenAPI integration
+
+When the backend publishes its approved OpenAPI document, save the export as `frontend/openapi.json`. From `frontend/`, run `npm run api:generate` and commit the schema and `src/lib/api/generated.d.ts` together. The script uses a pinned version of openapi-typescript through npm. Use the generated `paths` and `components` types in the Django adapter to map confirmed operations to the UI models. Keep the mock configuration separate.
+
+CI runs `npm run api:check`. This check defers while both files are absent and fails if one is missing or the types are stale. It compares the checked-in pair. Automated retrieval of the backend schema depends on a confirmed export process.
+
 ## Folder map
 
 - `src/app/`: Next.js route and global styles.
 - `src/components/workspace.tsx`: workspace state and feature composition.
 - `src/components/layout/`: sidebar and navigation configuration.
 - `src/components/ui/`: reusable presentation components.
-- `src/features/`: dashboard, projects, issues, actions, members, AI review, history, and settings screens. Each feature owns its screen components.
+- `src/features/`: authentication, dashboard, projects, issues, actions, members, AI review, history, and settings screens. Each feature owns its screen components.
+- `src/lib/api/` supplies client operations, mock adapters and the Django transport.
 - `src/lib/domain.ts`: domain models, enums, labels, and synthetic seed.
 - `src/lib/mock-store.ts`: browser-only demo persistence.
 - `src/lib/format.ts`: shared display formatting.
 
 Shared styles live in `src/app/globals.css`, which imports `src/components/layout/workspace.css` and `src/features/dashboard/dashboard.css`. Screen transitions and hover effects respect the system reduced-motion setting.
 
-Run `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build` before delivery. To check layout changes in a browser, collapse and expand the desktop sidebar, then resize to 960px or narrower. Open the navigation drawer, press Escape, and check that focus returns to the menu button. At phone width, check that both dashboard charts render and portfolio rows fit without horizontal scrolling.
+## Frontend checks
 
-The repository-level Django application is untouched by this frontend demo.
+Run the following from `frontend/` after `npm ci`. Use mock mode for the browser suite. On Linux CI, add `--with-deps` to the browser install command.
+
+```bash
+npm run api:check
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install --only-shell chromium
+npm run test:e2e
+```
+
+The browser suite starts the production build on `127.0.0.1:3211` with isolated browser storage. It checks login, workspace isolation, keyboard focus, charts, project creation, team assignment and membership management at desktop, tablet and phone sizes. It runs automated WCAG 2.0 and 2.1 A and AA checks on selected screens. Include manual keyboard and screen reader testing in release reviews.
