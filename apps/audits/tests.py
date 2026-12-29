@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.test import SimpleTestCase, TestCase
+from django.utils import timezone
 
 from apps.accounts.models import Membership, Organization, User
 from apps.audits import urls
@@ -298,6 +299,33 @@ class ProjectAssignmentModelTests(TestCase):
             assignment.full_clean()
 
         self.assertIn("assigned_by", context.exception.message_dict)
+
+    def test_revoker_from_another_organization_is_rejected(self):
+        another_organization = Organization.objects.create(name="Another Revoker Organization")
+
+        another_user = User.objects.create_user(
+            username="foreign-revoker",
+            password="test-password",
+        )
+
+        foreign_revoker = Membership.objects.create(
+            user=another_user,
+            organization=another_organization,
+            role=Membership.Role.ADMIN,
+        )
+
+        assignment = ProjectAssignment(
+            project=self.project,
+            membership=self.assignee,
+            assigned_by=self.assigner,
+            revoked_at=timezone.now(),
+            revoked_by=foreign_revoker,
+        )
+
+        with self.assertRaises(ValidationError) as context:
+            assignment.full_clean()
+
+        self.assertIn("revoked_by", context.exception.message_dict)
 
     def test_duplicate_project_assignment_is_rejected(self):
         ProjectAssignment.objects.create(

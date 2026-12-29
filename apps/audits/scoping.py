@@ -45,6 +45,7 @@ def accessible_project_queryset(request):
     # Other permitted roles can see only their assigned projects.
     return queryset.filter(
         assignments__membership_id=membership.pk,
+        assignments__revoked_at__isnull=True,
     ).distinct()
 
 

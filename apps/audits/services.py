@@ -1,6 +1,7 @@
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.http import Http404
+from django.utils import timezone
 
 from apps.accounts.models import Membership, Organization
 from apps.accounts.permissions import can_membership
@@ -192,6 +193,7 @@ def assign_project_member(
         has_assignment = ProjectAssignment.objects.filter(
             project=verified_project,
             membership=actor,
+            revoked_at__isnull=True,
         ).exists()
 
         if not has_assignment:
@@ -217,6 +219,7 @@ def assign_project_member(
     if ProjectAssignment.objects.filter(
         project=verified_project,
         membership=target,
+        revoked_at__isnull=True,
     ).exists():
         raise ValidationError("This member is already assigned to the project.")
 
@@ -234,5 +237,133 @@ def assign_project_member(
             assignment.save()
     except IntegrityError as exc:
         raise ValidationError("This member is already assigned to the project.") from exc
+
+    return assignment
+
+
+@transaction.atomic
+def revoke_project_member(
+    *,
+    actor_membership,
+    project,
+    target_membership,
+    reason="",
+):
+    """Revoke an active project assignment without deleting its history."""
+
+    # Validate the supplied model instances.
+    for instance, model, label in (
+        (actor_membership, Membership, "Actor membership"),
+        (project, Project, "Project"),
+        (target_membership, Membership, "Target membership"),
+    ):
+        if not isinstance(instance, model) or instance.pk is None or instance._state.adding:
+            raise ValidationError(f"A saved {label} is required.")
+
+    # Validate the optional reason.
+    if reason is None:
+        reason = ""
+
+    if not isinstance(reason, str):
+        raise ValidationError({"reason": "Revocation reason must be text."})
+
+    reason = reason.strip()
+
+    # Resolve the actor's organization from the database.
+    organization_id = (
+        Membership.objects.filter(pk=actor_membership.pk)
+        .values_list("organization_id", flat=True)
+        .first()
+    )
+
+    if organization_id is None:
+        raise ValidationError("Actor membership does not exist.")
+
+    # Follow the existing account-service locking convention.
+    Organization.objects.select_for_update().get(pk=organization_id)
+
+    # Lock memberships in primary-key order.
+    memberships = {
+        membership.pk: membership
+        for membership in (
+            Membership.objects.select_for_update()
+            .select_related("user")
+            .filter(
+                pk__in=[actor_membership.pk, target_membership.pk],
+                organization_id=organization_id,
+            )
+            .order_by("pk")
+        )
+    }
+
+    actor = memberships.get(actor_membership.pk)
+    target = memberships.get(target_membership.pk)
+
+    if actor is None:
+        raise ValidationError("Actor membership does not exist.")
+
+    if target is None:
+        raise Http404("Not found.")
+
+    # Verify that the actor is active.
+    if actor.status != Membership.Status.ACTIVE or not actor.user.is_active:
+        raise PermissionDenied("Inactive members cannot revoke assignments.")
+
+    # Reuse centralized permissions.
+    if not can_membership(actor, "assign_project_team"):
+        raise PermissionDenied("You cannot revoke project assignments.")
+
+    # Retrieve and lock the project within the actor's organization.
+    verified_project = (
+        Project.objects.select_for_update()
+        .filter(
+            pk=project.pk,
+            organization_id=actor.organization_id,
+        )
+        .first()
+    )
+
+    if verified_project is None:
+        raise Http404("Not found.")
+
+    # Admins can manage every project in their organization.
+    # Other authorized actors must already be assigned to this project.
+    if actor.role != Membership.Role.ADMIN:
+        actor_has_assignment = ProjectAssignment.objects.filter(
+            project=verified_project,
+            membership=actor,
+            revoked_at__isnull=True,
+        ).exists()
+
+        if not actor_has_assignment:
+            raise Http404("Not found.")
+
+    # Find and lock the target's active assignment.
+    assignment = (
+        ProjectAssignment.objects.select_for_update()
+        .filter(
+            project=verified_project,
+            membership=target,
+            revoked_at__isnull=True,
+        )
+        .first()
+    )
+
+    if assignment is None:
+        raise Http404("Not found.")
+
+    # Preserve the historical assignment and record its revocation.
+    assignment.revoked_at = timezone.now()
+    assignment.revoked_by = actor
+    assignment.revocation_reason = reason
+
+    assignment.full_clean()
+    assignment.save(
+        update_fields=[
+            "revoked_at",
+            "revoked_by",
+            "revocation_reason",
+        ]
+    )
 
     return assignment

@@ -7,7 +7,11 @@ from django.test import TestCase
 
 from apps.accounts.models import Membership, Organization, User
 from apps.audits.models import Project, ProjectAssignment, ProjectType
-from apps.audits.services import assign_project_member, create_project
+from apps.audits.services import (
+    assign_project_member,
+    create_project,
+    revoke_project_member,
+)
 
 
 class CreateProjectServiceTests(TestCase):
@@ -413,3 +417,117 @@ class AssignProjectMemberServiceTests(TestCase):
                 membership=self.viewer,
             ).exists()
         )
+
+    def test_admin_can_revoke_project_assignment(self):
+        assignment = assign_project_member(
+            actor_membership=self.admin,
+            project=self.project,
+            target_membership=self.auditor,
+        )
+
+        revoked = revoke_project_member(
+            actor_membership=self.admin,
+            project=self.project,
+            target_membership=self.auditor,
+        )
+
+        self.assertEqual(revoked.pk, assignment.pk)
+        self.assertIsNotNone(revoked.revoked_at)
+        self.assertEqual(revoked.revoked_by, self.admin)
+
+    def test_project_manager_can_revoke_assignment(self):
+        ProjectAssignment.objects.create(
+            project=self.project,
+            membership=self.pm,
+        )
+
+        assignment = assign_project_member(
+            actor_membership=self.pm,
+            project=self.project,
+            target_membership=self.auditor,
+        )
+
+        revoked = revoke_project_member(
+            actor_membership=self.pm,
+            project=self.project,
+            target_membership=self.auditor,
+        )
+
+        self.assertEqual(revoked.pk, assignment.pk)
+        self.assertIsNotNone(revoked.revoked_at)
+        self.assertEqual(revoked.revoked_by, self.pm)
+
+    def test_revoked_assignment_can_be_created_again(self):
+        original_assignment = assign_project_member(
+            actor_membership=self.admin,
+            project=self.project,
+            target_membership=self.auditor,
+        )
+
+        revoke_project_member(
+            actor_membership=self.admin,
+            project=self.project,
+            target_membership=self.auditor,
+        )
+
+        new_assignment = assign_project_member(
+            actor_membership=self.admin,
+            project=self.project,
+            target_membership=self.auditor,
+        )
+
+        original_assignment.refresh_from_db()
+
+        assignments = ProjectAssignment.objects.filter(
+            project=self.project,
+            membership=self.auditor,
+        )
+
+        self.assertEqual(assignments.count(), 2)
+        self.assertNotEqual(original_assignment.pk, new_assignment.pk)
+        self.assertIsNotNone(original_assignment.revoked_at)
+        self.assertIsNone(new_assignment.revoked_at)
+
+    def test_admin_cannot_revoke_nonexistent_assignment(self):
+        with self.assertRaises(Http404):
+            revoke_project_member(
+                actor_membership=self.admin,
+                project=self.project,
+                target_membership=self.auditor,
+            )
+
+    def test_project_manager_cannot_revoke_assignment_on_unassigned_project(self):
+        with self.assertRaises(Http404):
+            revoke_project_member(
+                actor_membership=self.pm,
+                project=self.project,
+                target_membership=self.auditor,
+            )
+
+    def test_auditor_cannot_revoke_project_assignment(self):
+        with self.assertRaises(PermissionDenied):
+            revoke_project_member(
+                actor_membership=self.auditor,
+                project=self.project,
+                target_membership=self.viewer,
+            )
+
+    def test_revocation_reason_is_preserved(self):
+        assignment = assign_project_member(
+            actor_membership=self.admin,
+            project=self.project,
+            target_membership=self.auditor,
+        )
+
+        revoked = revoke_project_member(
+            actor_membership=self.admin,
+            project=self.project,
+            target_membership=self.auditor,
+            reason="Member moved to another project",
+        )
+
+        self.assertEqual(
+            revoked.revocation_reason,
+            "Member moved to another project",
+        )
+        self.assertEqual(revoked.pk, assignment.pk)
