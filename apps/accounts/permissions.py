@@ -82,6 +82,45 @@ BUSINESS_USER_OWNED_ACTIONS = {
 }
 
 
+def can_membership(membership, action, resource=None):
+    """
+    Check whether an active membership can perform an action.
+
+    This is the shared permission policy used by both request-level
+    authorization and service-layer authorization.
+    """
+    if membership is None or membership.pk is None:
+        return False
+
+    if membership.status != Membership.Status.ACTIVE:
+        return False
+
+    if not membership.user.is_active:
+        return False
+
+    # Users cannot approve their own work, including Admins.
+    if action == "approve_signoffs":
+        if resource is None:
+            return False
+
+        performed_by_id = getattr(resource, "performed_by_id", None)
+
+        if performed_by_id is None or performed_by_id == membership.pk:
+            return False
+
+    # Business Users can access only their own assigned resources.
+    if membership.role == Membership.Role.BUSINESS_USER:
+        if action not in BUSINESS_USER_OWNED_ACTIONS:
+            return False
+
+        if resource is None:
+            return False
+
+        return getattr(resource, "assignee_id", None) == membership.pk
+
+    return action in ROLE_PERMISSIONS.get(membership.role, set())
+
+
 def can(request, action, resource=None):
     """
     Check whether the current organization membership
@@ -117,34 +156,11 @@ def can(request, action, resource=None):
             organization_id=organization.pk,
             status=Membership.Status.ACTIVE,
         )
-        .only("role")
+        .select_related("user")
         .first()
     )
 
     if membership is None:
         return False
 
-    # Users cannot approve their own work, including Admins.
-    if action == "approve_signoffs":
-        if resource is None:
-            return False
-
-        performed_by_id = getattr(resource, "performed_by_id", None)
-
-        if performed_by_id is None or performed_by_id == membership.pk:
-            return False
-
-    # Business Users can access only their own assigned resources.
-    if membership.role == Membership.Role.BUSINESS_USER:
-        if action not in BUSINESS_USER_OWNED_ACTIONS:
-            return False
-
-        if resource is None:
-            return False
-
-        return getattr(resource, "assignee_id", None) == membership.pk
-
-    # All other roles use the centralized permission matrix.
-    allowed_actions = ROLE_PERMISSIONS.get(membership.role, set())
-
-    return action in allowed_actions
+    return can_membership(membership, action, resource)
