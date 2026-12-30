@@ -1,4 +1,5 @@
 import pytest
+from django.contrib.auth import get_user_model
 
 from ai.client import AISchemaError
 from ai.enums import AIFeature, AIRunStatus, SuggestionKind, SuggestionState
@@ -162,3 +163,22 @@ def test_service_requires_ids_when_persisting():
     client = FakeAIClient([])
     with pytest.raises(ValueError):
         draft_test_steps({"control": {"title": "Three-way match"}}, client=client, persist=True)
+
+
+@pytest.mark.django_db
+def test_service_rejects_user_id_as_requested_by():
+    organization = make_organization()
+    make_membership(organization)
+    unrelated_user = get_user_model().objects.create_user(
+        username="not-a-membership-service",
+        password="test-password-123",
+    )
+
+    with pytest.raises(ValueError, match="Membership ID"):
+        draft_test_steps(
+            {"control": {"title": "Three-way match"}},
+            client=FakeAIClient([]),
+            organization_id=organization.pk,
+            requested_by_id=unrelated_user.pk,
+        )
+    assert AIRun.objects.count() == 0

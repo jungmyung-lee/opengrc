@@ -54,6 +54,7 @@ from ai.schemas import (
     TestStepDraft,
     TestStepInput,
 )
+from apps.accounts.models import Membership
 
 
 @dataclass
@@ -74,7 +75,29 @@ def _require_persist_ids(
     persist: bool, organization_id: int | None, requested_by_id: int | None
 ) -> None:
     if persist and (organization_id is None or requested_by_id is None):
-        raise ValueError("organization_id and requested_by_id are required when persist=True.")
+        raise ValueError(
+            "organization_id and requested_by_id (Membership ID) are required when persist=True."
+        )
+
+
+def validate_requested_by_membership(
+    *, organization_id: int | None, requested_by_id: int | None
+) -> None:
+    """Ensure the AI requester is a Membership in the target organization.
+
+    ``requested_by_id`` is an ``accounts.Membership`` primary key, never an
+    ``accounts.User`` primary key, because attribution must be organization
+    specific.
+    """
+    if organization_id is None or requested_by_id is None:
+        raise ValueError("organization_id and requested_by_id (Membership ID) are required.")
+    if not Membership.objects.filter(
+        pk=requested_by_id,
+        organization_id=organization_id,
+    ).exists():
+        raise ValueError(
+            "requested_by_id must be a Membership ID belonging to organization_id, not a User ID."
+        )
 
 
 def _begin_run(
@@ -90,6 +113,10 @@ def _begin_run(
 ) -> AIRun | None:
     if not persist:
         return None
+    validate_requested_by_membership(
+        organization_id=organization_id,
+        requested_by_id=requested_by_id,
+    )
     return AIRun.objects.create(
         organization_id=organization_id,
         project_id=project_id,

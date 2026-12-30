@@ -8,9 +8,11 @@ from apps.accounts.models import Membership, Organization
 class AIRun(models.Model):
     """Log of every AI feature invocation.
 
-    Organization and actor columns are foreign keys. The project column holds
-    an integer id until the audits app defines its model. Every read must
-    still be scoped by the caller to the active organization and assignment.
+    Organization and actor columns are foreign keys. ``requested_by`` points
+    to the requester's Membership (not User) so attribution is scoped to one
+    organization. The project column holds an integer id until the audits app
+    defines its model. Every read must still be scoped by the caller to the
+    active organization and assignment.
     """
 
     organization = models.ForeignKey(
