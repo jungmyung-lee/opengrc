@@ -15,6 +15,9 @@ whitenoise
 gunicorn
 django-environ
 
+# --- API ---
+djangorestframework
+
 # --- Domain ---
 django-simple-history
 python-docx

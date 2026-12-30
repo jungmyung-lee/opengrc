@@ -5,7 +5,9 @@ ROLE_PERMISSIONS = {
         "manage_users",
         "manage_memberships",
         "manage_organization_settings",
+        "manage_projects",
         "manage_project_types",
+        "view_project_types",
         "view_projects",
         "create_projects",
         "assign_project_team",
@@ -33,6 +35,8 @@ ROLE_PERMISSIONS = {
     Membership.Role.PROJECT_MANAGER: {
         "view_projects",
         "create_projects",
+        "manage_projects",
+        "view_project_types",
         "assign_project_team",
         "plan_objectives",
         "manage_risks_controls",
@@ -51,6 +55,7 @@ ROLE_PERMISSIONS = {
     },
     Membership.Role.AUDITOR: {
         "view_projects",
+        "view_project_types",
         "manage_risks_controls",
         "upload_csv",
         "run_data_checks",
@@ -67,6 +72,7 @@ ROLE_PERMISSIONS = {
     },
     Membership.Role.VIEWER: {
         "view_projects",
+        "view_project_types",
         "export_reports",
         "view_issues_actions",
     },
