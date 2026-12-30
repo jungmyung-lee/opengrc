@@ -360,7 +360,7 @@ Table actions {
   issue_id bigint [not null]
   title varchar [not null]
   description text
-  owner_id bigint [not null, note: 'membership of the assignee (usually a Business User)']
+  assignee_id bigint [not null, note: 'membership of the assignee (usually a Business User)']
   due_date date
   status action_status [not null, default: 'open']
   submitted_at timestamptz
@@ -522,7 +522,7 @@ Ref: issues.assignee_id >? memberships.id
 Ref: issues.reviewed_by_id >? memberships.id
 Ref: issues.created_by_id >? memberships.id
 Ref: actions.issue_id > issues.id
-Ref: actions.owner_id > memberships.id
+Ref: actions.assignee_id > memberships.id
 Ref: actions.verified_by_id >? memberships.id
 Ref: actions.created_by_id >? memberships.id
 Ref: action_comments.action_id > actions.id
