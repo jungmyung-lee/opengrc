@@ -3,6 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import type { Action, DemoData } from "@/lib/domain";
 import { shortDate } from "@/lib/format";
+import { Button } from "@/components/ui/button";
 import { Status, Empty } from "@/components/ui/display";
 
 export function ActionPage({
@@ -59,8 +60,10 @@ export function ActionPage({
                                     <Status value={a.status} />
                                 </td>
                                 <td data-label="Workflow">
-                                    <button
-                                        className="small-button"
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="text-primary"
                                         onClick={() => onUpdate(a)}
                                     >
                                         {a.status === "open"
@@ -70,8 +73,8 @@ export function ActionPage({
                                               : a.status === "verified"
                                                 ? "Close"
                                                 : "Reopen"}{" "}
-                                        <ArrowRight size={12} />
-                                    </button>
+                                        <ArrowRight className="size-3" />
+                                    </Button>
                                 </td>
                             </tr>
                         ))}

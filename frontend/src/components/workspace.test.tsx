@@ -27,6 +27,33 @@ afterEach(() => {
 });
 
 describe("workspace navigation", () => {
+    it("focuses the project name and only creates a project on submit", () => {
+        render(<Workspace />);
+        fireEvent.click(screen.getByRole("button", { name: "View projects" }));
+        const open = screen.getByRole("button", { name: "New project" });
+        fireEvent.click(open);
+        const name = screen.getByRole("textbox", { name: "Project name" });
+        expect(document.activeElement).toBe(name);
+        fireEvent.change(name, { target: { value: "Cancelled audit" } });
+        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        expect(screen.queryByText("Cancelled audit")).toBeNull();
+
+        fireEvent.click(open);
+        fireEvent.change(
+            screen.getByRole("textbox", { name: "Project name" }),
+            {
+                target: { value: "Warehouse audit" },
+            },
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+        expect(
+            screen.queryByRole("textbox", { name: "Project name" }),
+        ).toBeNull();
+        expect(
+            within(screen.getByRole("table")).getByText("Warehouse audit"),
+        ).toBeTruthy();
+    });
+
     it("keeps labelled navigation and the issue count when collapsed", () => {
         render(<Workspace />);
         const toggle = screen.getByRole("button", { name: "Collapse sidebar" });

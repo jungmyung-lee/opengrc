@@ -25,6 +25,8 @@ import {
 import { readDemo, resetDemo, writeDemo } from "@/lib/mock-store";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { nav, type Page } from "@/components/layout/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { format } from "@/lib/format";
 import { Dashboard } from "@/features/dashboard/dashboard";
 import { ProjectPage } from "@/features/projects/project-page";
@@ -306,22 +308,18 @@ export function Workspace() {
                         </div>
                         <div className="heading-actions">
                             {page === "projects" && canCreateProject && (
-                                <button
-                                    className="button primary"
-                                    onClick={() => setShowNew(true)}
-                                >
+                                <Button onClick={() => setShowNew(true)}>
                                     <Plus size={16} /> New project
-                                </button>
+                                </Button>
                             )}
                             {page === "dashboard" &&
                                 role !== "business_user" && (
-                                    <button
-                                        className="button primary"
+                                    <Button
                                         onClick={() => setPage("projects")}
                                     >
                                         <BriefcaseBusiness size={15} /> View
                                         projects
-                                    </button>
+                                    </Button>
                                 )}
                         </div>
                     </div>
@@ -410,7 +408,8 @@ export function Workspace() {
                         <p>Start a synthetic project in {organization.name}.</p>
                         <label>
                             Project name
-                            <input
+                            <Input
+                                className="h-[42px] md:text-base"
                                 required
                                 autoFocus
                                 value={projectName}
@@ -432,16 +431,16 @@ export function Workspace() {
                             </select>
                         </label>
                         <div className="modal-actions">
-                            <button
+                            <Button
                                 type="button"
-                                className="button secondary"
+                                variant="outline"
                                 onClick={() => setShowNew(false)}
                             >
                                 Cancel
-                            </button>
-                            <button className="button primary" type="submit">
+                            </Button>
+                            <Button type="submit">
                                 <Plus size={15} /> Create project
-                            </button>
+                            </Button>
                         </div>
                     </form>
                 </div>
