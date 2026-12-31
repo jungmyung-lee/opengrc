@@ -191,3 +191,28 @@ Run account linting:
 docker compose exec web ruff check apps/accounts
 docker compose exec web ruff format --check apps/accounts
 ```
+
+## 9. AI Task and Actor Contracts
+
+AI actor foreign keys always reference `accounts.Membership`, never
+`accounts.User`:
+
+- `AIRun.organization` -> `Organization`
+- `AIRun.requested_by` -> `Membership`
+- `AISuggestion.edited_by` -> nullable `Membership`
+- `AISuggestion.decided_by` -> nullable `Membership`
+
+Services accept `requested_by_id` and validate that it is a Membership in the
+same organization as the run. The django-q2 task contract is explicit:
+`ai.tasks.enqueue_ai_feature` and `ai.tasks.run_ai_feature` accept
+`requested_by_membership_id` (not a User id). Invalid User ids or Memberships
+from another organization are rejected before an `AIRun` is created or queued.
+
+Migration `ai.0003_ai_foreign_keys` reconciles legacy integer columns before
+adding the foreign keys. Legacy `AIRun.requested_by_id` values that match a
+User are mapped to that user's Membership in the run organization; otherwise a
+Membership id is accepted only when it belongs to the run organization or can
+supply a missing organization. Missing organizations are inferred when the
+requester has exactly one Membership. Unresolvable runs are deleted together
+with their suggestions. Suggestion actors are Membership-first in the run
+organization, then User-id fallback, then `NULL` when unresolved.
