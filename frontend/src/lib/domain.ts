@@ -15,6 +15,7 @@ export interface Organization {
     initials: string;
 }
 export interface Membership {
+    userId: Id;
     id: Id;
     organizationId: Id;
     name: string;
@@ -115,6 +116,7 @@ export const seed: DemoData = {
     memberships: [
         {
             id: "m-alex",
+            userId: "u-alex",
             organizationId: "org-kestrel",
             name: "Alex Morgan",
             email: "alex@kestrel.demo",
@@ -123,6 +125,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-jordan",
+            userId: "u-jordan",
             organizationId: "org-kestrel",
             name: "Jordan Lee",
             email: "jordan@kestrel.demo",
@@ -131,6 +134,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-riley",
+            userId: "u-riley",
             organizationId: "org-kestrel",
             name: "Riley Park",
             email: "riley@kestrel.demo",
@@ -139,6 +143,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-sam",
+            userId: "u-sam",
             organizationId: "org-kestrel",
             name: "Sam Kim",
             email: "sam@kestrel.demo",
@@ -147,6 +152,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-taylor",
+            userId: "u-taylor",
             organizationId: "org-kestrel",
             name: "Taylor Chen",
             email: "taylor@kestrel.demo",
@@ -155,6 +161,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-casey",
+            userId: "u-casey",
             organizationId: "org-kestrel",
             name: "Casey Rivera",
             email: "casey@kestrel.demo",
@@ -163,6 +170,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-alex-n",
+            userId: "u-alex",
             organizationId: "org-northstar",
             name: "Alex Morgan",
             email: "alex@northstar.demo",
@@ -171,6 +179,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-nora",
+            userId: "u-nora",
             organizationId: "org-northstar",
             name: "Nora Patel",
             email: "nora@northstar.demo",
@@ -179,6 +188,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-owen",
+            userId: "u-owen",
             organizationId: "org-northstar",
             name: "Owen Brooks",
             email: "owen@northstar.demo",
