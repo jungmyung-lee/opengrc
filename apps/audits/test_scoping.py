@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import pytest
 from django.http import Http404
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.accounts.models import Membership, Organization, User
 from apps.audits.models import Project, ProjectAssignment, ProjectType
@@ -230,4 +231,24 @@ class AccessibleProjectQuerysetTests(TestCase):
             get_accessible_project_or_404(
                 self.make_request(membership),
                 self.foreign_project.pk,
+            )
+
+    def test_revoked_assignment_no_longer_grants_project_access(self):
+        membership = self.create_membership(
+            Membership.Role.AUDITOR,
+        )
+
+        assignment = self.assign_project(membership)
+
+        assignment.revoked_at = timezone.now()
+        assignment.save(update_fields=["revoked_at"])
+
+        result = accessible_project_queryset(self.make_request(membership))
+
+        self.assertFalse(result.filter(pk=self.assigned_project.pk).exists())
+
+        with self.assertRaises(Http404):
+            get_accessible_project_or_404(
+                self.make_request(membership),
+                self.assigned_project.pk,
             )

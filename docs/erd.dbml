@@ -201,11 +201,12 @@ Table project_assignments {
   project_id bigint [not null]
   membership_id bigint [not null]
   assigned_by_id bigint
+  revoked_at timestamptz
+  revoked_by_id bigint
+  revocation_reason text
   created_at timestamptz [not null]
-  indexes {
-    (project_id, membership_id) [unique]
-  }
-  Note: '[DECIDED] PM, Auditor and Viewer see only assigned projects. Admin sees all. PM who creates a project is assigned automatically (our choice).'
+
+  Note: '[DECIDED] PM, Auditor and Viewer see only assigned projects. Admin sees all. PM who creates a project is assigned automatically (our choice). Unique while revoked_at is null.'
 }
 
 // ---------- Configuration ----------
@@ -495,6 +496,7 @@ Ref: projects.created_by_id >? memberships.id
 Ref: project_assignments.project_id > projects.id
 Ref: project_assignments.membership_id > memberships.id
 Ref: project_assignments.assigned_by_id >? memberships.id
+Ref: project_assignments.revoked_by_id >? memberships.id
 
 Ref: objectives.project_id > projects.id
 Ref: risks.objective_id > objectives.id

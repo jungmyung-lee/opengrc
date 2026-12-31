@@ -37,6 +37,7 @@ django==5.2.20
     #   django-picklefield
     #   django-q2
     #   django-simple-history
+    #   djangorestframework
 django-crispy-forms==2.7
     # via
     #   -r requirements.in
@@ -50,6 +51,8 @@ django-picklefield==3.4.0
 django-q2==1.11.1
     # via -r requirements.in
 django-simple-history==3.13.0
+    # via -r requirements.in
+djangorestframework==3.18.3
     # via -r requirements.in
 et-xmlfile==2.0.0
     # via openpyxl
