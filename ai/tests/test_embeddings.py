@@ -11,7 +11,7 @@ from ai.embeddings import (
 from ai.enums import AIFeature
 from ai.schemas import SimilarIssueCandidate
 from ai.services import find_similar_past_issues
-from ai.tests.helpers import DeterministicEmbedder
+from ai.tests.helpers import DeterministicEmbedder, make_membership, make_organization
 
 
 def test_cosine_similarity():
@@ -130,12 +130,14 @@ def test_find_similar_past_issues_service():
 
 @pytest.mark.django_db
 def test_find_similar_past_issues_persists_run_and_failure():
+    organization = make_organization()
+    requester = make_membership(organization)
     embedder = DeterministicEmbedder(vectors={"Query": [1.0, 0.0]})
     result = find_similar_past_issues(
         {"query": "Query", "candidates": [], "top_k": 3},
         embedder=embedder,
-        organization_id=1,
-        requested_by_id=2,
+        organization_id=organization.pk,
+        requested_by_id=requester.pk,
     )
     run = result.run
     assert run is not None
@@ -150,8 +152,8 @@ def test_find_similar_past_issues_persists_run_and_failure():
         find_similar_past_issues(
             {"query": "Query", "candidates": []},
             embedder=failing,
-            organization_id=1,
-            requested_by_id=2,
+            organization_id=organization.pk,
+            requested_by_id=requester.pk,
         )
     from ai.models import AIRun
 

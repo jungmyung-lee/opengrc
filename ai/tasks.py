@@ -16,6 +16,7 @@ from ai.services import (
     draft_risks_and_controls,
     draft_test_steps,
     find_similar_past_issues,
+    validate_requested_by_membership,
 )
 
 _STRUCTURED_SERVICES: dict[
@@ -47,22 +48,29 @@ def enqueue_ai_feature(
     data: BaseModel | dict[str, Any],
     *,
     organization_id: int,
-    requested_by_id: int,
+    requested_by_membership_id: int,
     project_id: int | None = None,
 ) -> str:
     """Queue one AI feature call on the django-q2 cluster.
 
-    Permission checks belong to the caller. The organization id is passed as
-    plain data because the worker has no request.
+    ``organization_id`` is an ``accounts.Organization`` primary key and
+    ``requested_by_membership_id`` is an ``accounts.Membership`` primary key
+    belonging to that organization (not an ``accounts.User`` id). Permission
+    checks belong to the caller. Both ids are passed as plain data because the
+    worker has no request.
     """
     parsed_feature = AIFeature(feature)
+    validate_requested_by_membership(
+        organization_id=organization_id,
+        requested_by_id=requested_by_membership_id,
+    )
     payload = data.model_dump(mode="json") if isinstance(data, BaseModel) else data
     return async_task(
         "ai.tasks.run_ai_feature",
         parsed_feature.value,
         payload,
         organization_id=organization_id,
-        requested_by_id=requested_by_id,
+        requested_by_membership_id=requested_by_membership_id,
         project_id=project_id,
         task_name=f"ai.{parsed_feature.value}",
     )
@@ -73,7 +81,7 @@ def run_ai_feature(
     data: BaseModel | dict[str, Any],
     *,
     organization_id: int,
-    requested_by_id: int,
+    requested_by_membership_id: int,
     project_id: int | None = None,
     client: AIClient | None = None,
     embedder: Embedder | None = None,
@@ -82,16 +90,21 @@ def run_ai_feature(
 
     The run and its proposed suggestions are persisted and the task returns a
     JSON-serialisable summary for the run log; nothing becomes domain data
-    until a human accepts the suggestions.
+    until a human accepts the suggestions. ``requested_by_membership_id`` must
+    be a Membership in ``organization_id`` so run attribution is unambiguous.
     """
     parsed_feature = AIFeature(feature)
+    validate_requested_by_membership(
+        organization_id=organization_id,
+        requested_by_id=requested_by_membership_id,
+    )
     raw_data = data.model_dump(mode="json") if isinstance(data, BaseModel) else data
     if parsed_feature == AIFeature.SIMILAR_PAST_ISSUES:
         result = find_similar_past_issues(
             raw_data,
             embedder=embedder,
             organization_id=organization_id,
-            requested_by_id=requested_by_id,
+            requested_by_id=requested_by_membership_id,
             project_id=project_id,
             persist=True,
         )
@@ -101,7 +114,7 @@ def run_ai_feature(
             raw_data,
             client=client,
             organization_id=organization_id,
-            requested_by_id=requested_by_id,
+            requested_by_id=requested_by_membership_id,
             project_id=project_id,
             persist=True,
         )
