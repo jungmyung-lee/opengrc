@@ -73,6 +73,10 @@
 }
 body { margin: 0; font-size: var(--text); line-height: 1.5; }
 button, select { cursor: pointer; }
+body [data-sonner-toaster][data-sonner-theme="light"] {
+    --success-text: var(--green);
+    --error-text: #b93237;
+}
 @layer base {
     * { @apply border-border; }
     button, input, select, textarea { font: inherit; }

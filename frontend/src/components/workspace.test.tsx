@@ -12,6 +12,11 @@ import { ApiError } from "@/lib/api/http";
 import { Providers } from "./providers";
 import { SessionGate } from "@/features/auth/session-gate";
 import { demoClient } from "@/lib/api/mock";
+// jsdom has no layout engine. The browser suite exercises the real charts.
+vi.mock("recharts", async (original) => ({
+    ...(await original<typeof import("recharts")>()),
+    ResponsiveContainer: () => null,
+}));
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ replace: vi.fn() }),
     usePathname: () => "/",
@@ -41,14 +46,6 @@ beforeEach(() => {
     HTMLDialogElement.prototype.close = function () {
         this.open = false;
     };
-    // jsdom has no layout engine. Browser checks cover the chart dimensions.
-    vi.stubGlobal(
-        "ResizeObserver",
-        class {
-            observe() {}
-            disconnect() {}
-        },
-    );
 });
 
 afterEach(() => {
@@ -247,7 +244,7 @@ describe("workspace navigation", () => {
         const toggle = screen.getByRole("button", { name: "Collapse sidebar" });
         fireEvent.click(toggle);
         expect(toggle.getAttribute("aria-expanded")).toBe("false");
-        fireEvent.click(screen.getByRole("button", { name: "Issues (3)" }));
+        fireEvent.click(screen.getByRole("button", { name: "Issues 3" }));
         expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
             "Issues",
         );

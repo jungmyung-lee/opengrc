@@ -119,12 +119,11 @@ export function AppSidebar({
                                     aria-current={
                                         page === n.id ? "page" : undefined
                                     }
-                                    aria-label={
+                                    title={
                                         n.id === "issues" && issueCount > 0
-                                            ? `${n.label} (${issueCount})`
+                                            ? `${n.label} ${issueCount}`
                                             : n.label
                                     }
-                                    title={n.label}
                                     key={n.id}
                                     onClick={() => {
                                         setPage(n.id);
@@ -132,7 +131,9 @@ export function AppSidebar({
                                     }}
                                 >
                                     <n.icon size={18} />
-                                    <span className="nav-text">{n.label}</span>
+                                    <span className="nav-text">
+                                        {n.label}
+                                    </span>{" "}
                                     {n.id === "issues" && issueCount > 0 && (
                                         <span className="nav-count">
                                             {issueCount}

@@ -285,7 +285,11 @@ export function Dashboard({
                                         paddingAngle={3}
                                     >
                                         {pie.map((x) => (
-                                            <Cell key={x.name} fill={x.color} />
+                                            <Cell
+                                                key={x.name}
+                                                fill={x.color}
+                                                aria-label={`${x.name}: ${x.value}`}
+                                            />
                                         ))}
                                     </Pie>
                                     <Tooltip />
