@@ -136,9 +136,7 @@ Decided (mentor): most seeded users have one membership, plus one dual-membershi
 
 ## Data model (ERD)
 
-![openGRC ERD](erd.png)
-
-The diagram is drawn from [erd.dbml](erd.dbml); paste that file into dbdiagram.io to view or edit it. It is a proposal: parts marked DECIDED follow the mentor and team decisions, the rest is PROPOSED and open for discussion during system design. Actor columns (who created, signed off or changed something) point to memberships, so every actor belongs to the organization. Table groups are not shown because they need a paid dbdiagram plan.
+The ERD is defined by [erd.dbml](erd.dbml); paste that file into dbdiagram.io to view or edit it. There is no exported image, because a picture goes stale and the file is the source of truth. It is a proposal: parts marked DECIDED follow the mentor and team decisions, the rest is PROPOSED and open for discussion during system design. Actor columns (who created, signed off or changed something) point to memberships, so every actor belongs to the organization. Table groups are not shown because they need a paid dbdiagram plan.
 
 ## Delivery order (Backend)
 

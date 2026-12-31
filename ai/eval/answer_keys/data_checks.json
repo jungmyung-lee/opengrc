@@ -1,0 +1,398 @@
+{
+  "description": "Rows each data check must flag in the demo CSVs of seed_demo. Row numbers follow a spreadsheet: the header is row 1. Written by apps.data_checks.demo_data; only tests and the scorer read it.",
+  "organizations": {
+    "KSC": {
+      "checks": {
+        "duplicate_payments": {
+          "dataset": "payments",
+          "flagged": [
+            {
+              "record_key": "PAY-0018",
+              "row_number": 19
+            },
+            {
+              "record_key": "PAY-0021",
+              "row_number": 22
+            },
+            {
+              "record_key": "PAY-0124",
+              "row_number": 125
+            },
+            {
+              "record_key": "PAY-0127",
+              "row_number": 128
+            },
+            {
+              "record_key": "PAY-0279",
+              "row_number": 280
+            },
+            {
+              "record_key": "PAY-0287",
+              "row_number": 288
+            },
+            {
+              "record_key": "PAY-0321",
+              "row_number": 322
+            },
+            {
+              "record_key": "PAY-0324",
+              "row_number": 325
+            },
+            {
+              "record_key": "PAY-0334",
+              "row_number": 335
+            },
+            {
+              "record_key": "PAY-0338",
+              "row_number": 339
+            }
+          ]
+        },
+        "leavers_active_access": {
+          "dataset": "system_access",
+          "flagged": [
+            {
+              "record_key": "A-00046",
+              "row_number": 47
+            },
+            {
+              "record_key": "A-00059",
+              "row_number": 60
+            },
+            {
+              "record_key": "A-00095",
+              "row_number": 96
+            },
+            {
+              "record_key": "A-00105",
+              "row_number": 106
+            },
+            {
+              "record_key": "A-00108",
+              "row_number": 109
+            },
+            {
+              "record_key": "A-00116",
+              "row_number": 117
+            }
+          ]
+        },
+        "paid_before_approved": {
+          "dataset": "payments",
+          "flagged": [
+            {
+              "record_key": "PAY-0017",
+              "row_number": 18
+            },
+            {
+              "record_key": "PAY-0126",
+              "row_number": 127
+            },
+            {
+              "record_key": "PAY-0303",
+              "row_number": 304
+            },
+            {
+              "record_key": "PAY-0311",
+              "row_number": 312
+            }
+          ]
+        },
+        "same_person_entry_approval": {
+          "dataset": "payments",
+          "flagged": [
+            {
+              "record_key": "PAY-0128",
+              "row_number": 129
+            },
+            {
+              "record_key": "PAY-0216",
+              "row_number": 217
+            },
+            {
+              "record_key": "PAY-0282",
+              "row_number": 283
+            },
+            {
+              "record_key": "PAY-0326",
+              "row_number": 327
+            }
+          ]
+        },
+        "split_purchases": {
+          "dataset": "payments",
+          "flagged": [
+            {
+              "record_key": "PAY-0026",
+              "row_number": 27
+            },
+            {
+              "record_key": "PAY-0027",
+              "row_number": 28
+            },
+            {
+              "record_key": "PAY-0028",
+              "row_number": 29
+            },
+            {
+              "record_key": "PAY-0029",
+              "row_number": 30
+            },
+            {
+              "record_key": "PAY-0030",
+              "row_number": 31
+            },
+            {
+              "record_key": "PAY-0032",
+              "row_number": 33
+            },
+            {
+              "record_key": "PAY-0253",
+              "row_number": 254
+            },
+            {
+              "record_key": "PAY-0256",
+              "row_number": 257
+            },
+            {
+              "record_key": "PAY-0257",
+              "row_number": 258
+            }
+          ]
+        },
+        "unknown_vendors": {
+          "dataset": "payments",
+          "flagged": [
+            {
+              "record_key": "PAY-0142",
+              "row_number": 143
+            },
+            {
+              "record_key": "PAY-0173",
+              "row_number": 174
+            },
+            {
+              "record_key": "PAY-0207",
+              "row_number": 208
+            },
+            {
+              "record_key": "PAY-0291",
+              "row_number": 292
+            }
+          ]
+        }
+      },
+      "organization": "KSC",
+      "params": {
+        "split_purchases": {
+          "limit": "10000",
+          "window_days": 7
+        }
+      },
+      "row_counts": {
+        "hr_employees": 60,
+        "payments": 346,
+        "system_access": 118,
+        "vendors": 40
+      },
+      "seed": 42
+    },
+    "NSL": {
+      "checks": {
+        "duplicate_payments": {
+          "dataset": "payments",
+          "flagged": [
+            {
+              "record_key": "PAY-0030",
+              "row_number": 31
+            },
+            {
+              "record_key": "PAY-0032",
+              "row_number": 33
+            },
+            {
+              "record_key": "PAY-0099",
+              "row_number": 100
+            },
+            {
+              "record_key": "PAY-0102",
+              "row_number": 103
+            },
+            {
+              "record_key": "PAY-0129",
+              "row_number": 130
+            },
+            {
+              "record_key": "PAY-0133",
+              "row_number": 134
+            },
+            {
+              "record_key": "PAY-0154",
+              "row_number": 155
+            },
+            {
+              "record_key": "PAY-0163",
+              "row_number": 164
+            },
+            {
+              "record_key": "PAY-0165",
+              "row_number": 166
+            },
+            {
+              "record_key": "PAY-0169",
+              "row_number": 170
+            }
+          ]
+        },
+        "leavers_active_access": {
+          "dataset": "system_access",
+          "flagged": [
+            {
+              "record_key": "A-00034",
+              "row_number": 35
+            },
+            {
+              "record_key": "A-00039",
+              "row_number": 40
+            },
+            {
+              "record_key": "A-00042",
+              "row_number": 43
+            },
+            {
+              "record_key": "A-00046",
+              "row_number": 47
+            },
+            {
+              "record_key": "A-00048",
+              "row_number": 49
+            },
+            {
+              "record_key": "A-00071",
+              "row_number": 72
+            }
+          ]
+        },
+        "paid_before_approved": {
+          "dataset": "payments",
+          "flagged": [
+            {
+              "record_key": "PAY-0007",
+              "row_number": 8
+            },
+            {
+              "record_key": "PAY-0049",
+              "row_number": 50
+            },
+            {
+              "record_key": "PAY-0107",
+              "row_number": 108
+            },
+            {
+              "record_key": "PAY-0173",
+              "row_number": 174
+            }
+          ]
+        },
+        "same_person_entry_approval": {
+          "dataset": "payments",
+          "flagged": [
+            {
+              "record_key": "PAY-0020",
+              "row_number": 21
+            },
+            {
+              "record_key": "PAY-0083",
+              "row_number": 84
+            },
+            {
+              "record_key": "PAY-0170",
+              "row_number": 171
+            },
+            {
+              "record_key": "PAY-0183",
+              "row_number": 184
+            }
+          ]
+        },
+        "split_purchases": {
+          "dataset": "payments",
+          "flagged": [
+            {
+              "record_key": "PAY-0001",
+              "row_number": 2
+            },
+            {
+              "record_key": "PAY-0003",
+              "row_number": 4
+            },
+            {
+              "record_key": "PAY-0006",
+              "row_number": 7
+            },
+            {
+              "record_key": "PAY-0058",
+              "row_number": 59
+            },
+            {
+              "record_key": "PAY-0060",
+              "row_number": 61
+            },
+            {
+              "record_key": "PAY-0063",
+              "row_number": 64
+            },
+            {
+              "record_key": "PAY-0144",
+              "row_number": 145
+            },
+            {
+              "record_key": "PAY-0145",
+              "row_number": 146
+            },
+            {
+              "record_key": "PAY-0147",
+              "row_number": 148
+            }
+          ]
+        },
+        "unknown_vendors": {
+          "dataset": "payments",
+          "flagged": [
+            {
+              "record_key": "PAY-0024",
+              "row_number": 25
+            },
+            {
+              "record_key": "PAY-0044",
+              "row_number": 45
+            },
+            {
+              "record_key": "PAY-0053",
+              "row_number": 54
+            },
+            {
+              "record_key": "PAY-0080",
+              "row_number": 81
+            }
+          ]
+        }
+      },
+      "organization": "NSL",
+      "params": {
+        "split_purchases": {
+          "limit": "10000",
+          "window_days": 7
+        }
+      },
+      "row_counts": {
+        "hr_employees": 40,
+        "payments": 186,
+        "system_access": 73,
+        "vendors": 20
+      },
+      "seed": 42
+    }
+  },
+  "seed": 42
+}
