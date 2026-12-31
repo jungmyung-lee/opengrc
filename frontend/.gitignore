@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.next-dev/
+out/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+test-results/
+playwright-report/
