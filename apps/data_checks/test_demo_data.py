@@ -124,7 +124,8 @@ def test_the_data_has_realistic_clean_parts_too():
     assert any(row.data["paid_date"] is None for row in payments)  # not paid yet
     assert any(row.data["approved_by"] is None for row in payments)  # waiting for approval
     employees = data[Dataset.HR_EMPLOYEES]
-    assert sum(r.data["employment_status"] == "terminated" for r in employees) == 12
+    assert sum(r.data["employment_status"] == "leaver" for r in employees) == 12
+    assert sum(r.data["employment_status"] == "inactive" for r in employees) == 4
     assert any(r.data["status"] == "inactive" for r in data[Dataset.VENDORS])
     assert any(r.data["access_status"] == "disabled" for r in data[Dataset.SYSTEM_ACCESS])
 

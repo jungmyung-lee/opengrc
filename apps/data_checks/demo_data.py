@@ -46,10 +46,11 @@ PLANTED_SAME_PERSON_PAYMENTS = 4
 PLANTED_PAID_BEFORE_APPROVED = 4
 PLANTED_SPLIT_CLUSTERS = 3
 SPLIT_CLUSTER_SIZE = 3
-LEAVERS_ACTIVE_ACCOUNT = 3  # terminated, account still active, no login after leaving
-LEAVERS_LOGIN_AFTER = 2  # terminated, account disabled, but a login after leaving
-LEAVERS_BOTH = 1  # terminated, account active and a login after leaving
-LEAVERS_CLEAN = 6  # terminated, all accounts disabled, no login after leaving
+LEAVERS_ACTIVE_ACCOUNT = 3  # leaver, account still active, no login after leaving
+LEAVERS_LOGIN_AFTER = 2  # leaver, account disabled, but a login after leaving
+LEAVERS_BOTH = 1  # leaver, account active and a login after leaving
+LEAVERS_CLEAN = 6  # leaver, all accounts disabled, no login after leaving
+ON_LEAVE_EMPLOYEES = 4  # inactive (on leave) with active accounts: must not be flagged
 
 MAX_BASE_AMOUNT_CENTS = 490_000  # any two clean payments stay below the split limit
 MIN_SPLIT_AMOUNT_CENTS = 360_000  # three of these are always above the split limit
@@ -245,9 +246,19 @@ def _terminate(
     terminations: dict[str, date] = {}
     for employee_id in leaver_ids:
         terminations[employee_id] = _date_between(rng, date(2026, 2, 2), date(2026, 7, 31))
-        by_id[employee_id]["employment_status"] = "terminated"
+        by_id[employee_id]["employment_status"] = "leaver"
         by_id[employee_id]["termination_date"] = terminations[employee_id]
     return terminations
+
+
+def _put_on_leave(employees: list[dict[str, Any]], leaver_ids: list[str]) -> None:
+    """Mark a few ordinary employees ``inactive``. Their accounts stay active, and a check must
+    not flag them: being on leave is not leaving. No random numbers are used here, so the rest
+    of the data does not change."""
+    first_free = ENTERER_COUNT + APPROVER_COUNT + SPLIT_ACTOR_COUNT
+    candidates = [e for e in employees[first_free:] if e["employee_id"] not in leaver_ids]
+    for employee in candidates[::5][:ON_LEAVE_EMPLOYEES]:
+        employee["employment_status"] = "inactive"
 
 
 def _make_employees(
@@ -261,6 +272,7 @@ def _make_employees(
     groups.update(_pick_leaver_groups(rng, ids[first_free:]))
     leaver_ids = [employee_id for name, _ in LEAVER_KINDS for employee_id in groups[name]]
     terminations = _terminate(rng, employees, leaver_ids)
+    _put_on_leave(employees, leaver_ids)
     return employees, groups, terminations
 
 

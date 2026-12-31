@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from apps.data_checks.enums import ColumnType, Dataset
 
 VENDOR_STATUSES = ("active", "inactive")
-EMPLOYMENT_STATUSES = ("active", "terminated")
+EMPLOYMENT_STATUSES = ("active", "inactive", "leaver")
 ACCESS_STATUSES = ("active", "disabled")
 
 

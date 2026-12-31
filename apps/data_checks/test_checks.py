@@ -331,9 +331,9 @@ def test_bad_split_params_are_rejected(params):
 GONE = date(2026, 4, 30)
 
 
-def test_terminated_employee_with_an_active_account_is_flagged():
+def test_leaver_with_an_active_account_is_flagged():
     flags = leavers_active_access(
-        [person(2, "E-1", "terminated", GONE)],
+        [person(2, "E-1", "leaver", GONE)],
         [account(2, "E-1", "active", date(2026, 4, 1))],
     )
 
@@ -344,7 +344,7 @@ def test_terminated_employee_with_an_active_account_is_flagged():
 
 def test_login_after_termination_is_flagged_even_if_the_account_is_disabled():
     flags = leavers_active_access(
-        [person(2, "E-1", "terminated", GONE)],
+        [person(2, "E-1", "leaver", GONE)],
         [account(2, "E-1", "disabled", date(2026, 5, 2))],
     )
 
@@ -354,7 +354,7 @@ def test_login_after_termination_is_flagged_even_if_the_account_is_disabled():
 
 def test_both_reasons_give_one_flag_with_both_reasons():
     flags = leavers_active_access(
-        [person(2, "E-1", "terminated", GONE)],
+        [person(2, "E-1", "leaver", GONE)],
         [account(2, "E-1", "active", date(2026, 5, 2))],
     )
 
@@ -366,7 +366,7 @@ def test_both_reasons_give_one_flag_with_both_reasons():
 def test_login_on_the_termination_day_is_not_after_it():
     assert (
         leavers_active_access(
-            [person(2, "E-1", "terminated", GONE)], [account(2, "E-1", "disabled", GONE)]
+            [person(2, "E-1", "leaver", GONE)], [account(2, "E-1", "disabled", GONE)]
         )
         == []
     )
@@ -375,7 +375,7 @@ def test_login_on_the_termination_day_is_not_after_it():
 def test_disabled_account_without_late_login_is_clean():
     rows = [account(2, "E-1", "disabled", None), account(3, "E-1", "disabled", date(2026, 4, 1))]
 
-    assert leavers_active_access([person(2, "E-1", "terminated", GONE)], rows) == []
+    assert leavers_active_access([person(2, "E-1", "leaver", GONE)], rows) == []
 
 
 def test_active_employee_with_an_active_account_is_clean():
@@ -391,19 +391,26 @@ def test_a_termination_date_alone_makes_someone_a_leaver_for_late_logins():
 
 
 def test_accounts_of_unknown_employees_are_not_flagged():
-    assert leavers_active_access([person(2, "E-1", "terminated", GONE)], [account(2, "E-9")]) == []
+    assert leavers_active_access([person(2, "E-1", "leaver", GONE)], [account(2, "E-9")]) == []
+
+
+def test_inactive_employee_is_not_a_leaver():
+    """Inactive (for example on leave) is not leaving: an active account is fine."""
+    assert (
+        leavers_active_access([person(2, "E-1", "inactive")], [account(2, "E-1", "active")]) == []
+    )
 
 
 def test_employee_ids_match_ignoring_case_and_spaces():
     flags = leavers_active_access(
-        [person(2, "e-1", "terminated", GONE)], [account(2, " E-1 ", "active")]
+        [person(2, "e-1", "leaver", GONE)], [account(2, " E-1 ", "active")]
     )
 
     assert numbers(flags) == [2]
 
 
 def test_the_last_hr_row_of_an_employee_wins():
-    employees = [person(2, "E-1", "terminated", GONE), person(3, "E-1", "active")]
+    employees = [person(2, "E-1", "leaver", GONE), person(3, "E-1", "active")]
 
     assert leavers_active_access(employees, [account(2, "E-1", "active")]) == []
 

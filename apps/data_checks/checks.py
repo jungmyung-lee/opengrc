@@ -301,8 +301,8 @@ def _leaver_reasons(person: dict[str, Any], account: dict[str, Any]) -> list[str
     reasons = []
     termination = person["termination_date"]
     last_login = account["last_login_date"]
-    if person["employment_status"] == "terminated" and account["access_status"] == "active":
-        reasons.append("the account is still active although the employee is terminated")
+    if person["employment_status"] == "leaver" and account["access_status"] == "active":
+        reasons.append("the account is still active although the employee has left")
     if termination is not None and last_login is not None and last_login > termination:
         reasons.append(
             f"the last login ({last_login.isoformat()}) is after the termination date "
@@ -330,10 +330,11 @@ def _leaver_flag(row: ParsedRow, person: dict[str, Any], reasons: list[str]) -> 
 def leavers_active_access(
     employees: Sequence[ParsedRow], access: Sequence[ParsedRow]
 ) -> list[Flag]:
-    """An account of a terminated employee that is still active, or used after termination.
+    """An account of a leaver that is still active, or used after the termination date.
 
-    A person is a leaver when their employment status is ``terminated`` or a termination date
-    is given. If an employee appears more than once, the last row wins.
+    A person is a leaver when their employment status is ``leaver`` or a termination date
+    is given. ``inactive`` (for example on leave) is not a leaver. If an employee appears more
+    than once, the last row wins.
     """
     people = {_norm(row.data["employee_id"]): row.data for row in employees}
 
@@ -417,7 +418,7 @@ CHECK_SPECS: dict[CheckType, CheckSpec] = {
     CheckType.LEAVERS_ACTIVE_ACCESS: CheckSpec(
         CheckType.LEAVERS_ACTIVE_ACCESS,
         "Leavers with active access",
-        "A terminated employee still has an active account, or logged in after leaving.",
+        "A leaver still has an active account, or logged in after leaving.",
         Dataset.SYSTEM_ACCESS,
         (Dataset.HR_EMPLOYEES, Dataset.SYSTEM_ACCESS),
         lambda datasets, params: leavers_active_access(
