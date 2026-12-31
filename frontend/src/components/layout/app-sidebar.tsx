@@ -1,16 +1,24 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { Building2, ChevronDown, ChevronsUpDown, X } from "lucide-react";
+import {
+    Building2,
+    ChevronDown,
+    ChevronsUpDown,
+    LogOut,
+    X,
+} from "lucide-react";
 import { roleLabels, type Membership, type Organization } from "@/lib/domain";
 import { format } from "@/lib/format";
-import { nav, type Page } from "./navigation";
+import type { nav, Page } from "./navigation";
 
 interface SidebarProps {
+    nav: typeof nav;
     mobileOpen: boolean;
     setMobileOpen: (open: boolean) => void;
     orgId: string;
     selectOrg: (id: string) => void;
-    selectMember: (id: string) => void;
+    selectMember?: (id: string) => void;
+    logout: () => void;
     organizations: Organization[];
     memberships: Membership[];
     member: Membership;
@@ -19,11 +27,13 @@ interface SidebarProps {
     issueCount: number;
 }
 export function AppSidebar({
+    nav,
     mobileOpen,
     setMobileOpen,
     orgId,
     selectOrg,
     selectMember,
+    logout,
     organizations,
     memberships,
     member,
@@ -83,6 +93,7 @@ export function AppSidebar({
                 <select
                     aria-label="Switch organization"
                     value={orgId}
+                    disabled={organizations.length < 2}
                     onChange={(e) => {
                         selectOrg(e.target.value);
                         setMobileOpen(false);
@@ -94,7 +105,7 @@ export function AppSidebar({
                         </option>
                     ))}
                 </select>
-                <ChevronDown size={16} />
+                {organizations.length > 1 && <ChevronDown size={16} />}
             </label>
             <nav className="nav-scroll" aria-label="Main navigation">
                 {groupedNav.map((group) => (
@@ -108,12 +119,11 @@ export function AppSidebar({
                                     aria-current={
                                         page === n.id ? "page" : undefined
                                     }
-                                    aria-label={
+                                    title={
                                         n.id === "issues" && issueCount > 0
-                                            ? `${n.label} (${issueCount})`
+                                            ? `${n.label} ${issueCount}`
                                             : n.label
                                     }
-                                    title={n.label}
                                     key={n.id}
                                     onClick={() => {
                                         setPage(n.id);
@@ -121,7 +131,9 @@ export function AppSidebar({
                                     }}
                                 >
                                     <n.icon size={18} />
-                                    <span className="nav-text">{n.label}</span>
+                                    <span className="nav-text">
+                                        {n.label}
+                                    </span>{" "}
                                     {n.id === "issues" && issueCount > 0 && (
                                         <span className="nav-count">
                                             {issueCount}
@@ -144,29 +156,41 @@ export function AppSidebar({
                         <b>{member.name}</b>
                         <small>{roleLabels[role]}</small>
                     </span>
-                    <ChevronsUpDown size={16} />
-                    <select
-                        aria-label="Choose active demo account"
-                        value={member.id}
-                        onChange={(e) => {
-                            selectMember(e.target.value);
-                            setMobileOpen(false);
-                        }}
-                    >
-                        {memberships.map((m) => (
-                            <option
-                                disabled={m.status !== "ACTIVE"}
-                                key={m.id}
-                                value={m.id}
+                    {selectMember && (
+                        <>
+                            <ChevronsUpDown size={16} />
+                            <select
+                                aria-label="Choose active demo account"
+                                value={member.id}
+                                onChange={(e) => {
+                                    selectMember(e.target.value);
+                                    setMobileOpen(false);
+                                }}
                             >
-                                {m.name} · {roleLabels[m.role]}
-                                {m.status !== "ACTIVE"
-                                    ? " · " + format(m.status)
-                                    : ""}
-                            </option>
-                        ))}
-                    </select>
+                                {memberships.map((m) => (
+                                    <option
+                                        disabled={m.status !== "ACTIVE"}
+                                        key={m.id}
+                                        value={m.id}
+                                    >
+                                        {m.name} · {roleLabels[m.role]}
+                                        {m.status !== "ACTIVE"
+                                            ? " · " + format(m.status)
+                                            : ""}
+                                    </option>
+                                ))}
+                            </select>
+                        </>
+                    )}
                 </label>
+                <button
+                    className="sign-out"
+                    aria-label="Sign out"
+                    onClick={logout}
+                >
+                    <LogOut size={17} />
+                    <span>Sign out</span>
+                </button>
             </div>
         </div>
     );

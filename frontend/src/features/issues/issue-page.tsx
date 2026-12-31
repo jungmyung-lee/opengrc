@@ -17,7 +17,7 @@ export function IssuePage({
             <div className="panel-heading">
                 <div>
                     <h2>Issue register</h2>
-                    <p>Findings connected to the visible project portfolio</p>
+                    <p>Findings available to your membership</p>
                 </div>
                 <span className="count-chip">{issues.length} records</span>
             </div>
@@ -26,7 +26,7 @@ export function IssuePage({
                     <thead>
                         <tr>
                             <th>ISSUE</th>
-                            <th>PROJECT</th>
+                            {projects.length > 0 && <th>PROJECT</th>}
                             <th>SEVERITY</th>
                             <th>STATUS</th>
                             <th>ASSIGNEE</th>
@@ -40,26 +40,20 @@ export function IssuePage({
                                     <b className="project-name">{i.title}</b>
                                     <small className="cell-sub">{i.id}</small>
                                 </td>
-                                <td data-label="Project">
-                                    {
-                                        projects.find(
-                                            (p) => p.id === i.projectId,
-                                        )?.name
-                                    }
-                                </td>
+                                {projects.length > 0 && (
+                                    <td data-label="Project">
+                                        {
+                                            projects.find(
+                                                (p) => p.id === i.projectId,
+                                            )?.name
+                                        }
+                                    </td>
+                                )}
                                 <td data-label="Severity">
                                     <span
-                                        className={`severity severity-${i.severity}`}
+                                        className={`severity severity-${i.rating?.tone ?? "unknown"}`}
                                     >
-                                        {
-                                            [
-                                                "",
-                                                "Low",
-                                                "Moderate",
-                                                "High",
-                                                "Critical",
-                                            ][i.severity]
-                                        }
+                                        {i.rating?.label ?? "Unrated"}
                                     </span>
                                 </td>
                                 <td data-label="Status">

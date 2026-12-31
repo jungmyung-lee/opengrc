@@ -3,6 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import type { Action, DemoData } from "@/lib/domain";
 import { shortDate } from "@/lib/format";
+import { Button } from "@/components/ui/button";
 import { Status, Empty } from "@/components/ui/display";
 
 export function ActionPage({
@@ -10,10 +11,12 @@ export function ActionPage({
     issues,
     members,
     onUpdate,
+    transitions,
 }: {
     actions: Action[];
     issues: DemoData["issues"];
     members: DemoData["memberships"];
+    transitions: Record<string, Action["status"]>;
     onUpdate: (a: Action) => void;
 }) {
     return (
@@ -59,19 +62,27 @@ export function ActionPage({
                                     <Status value={a.status} />
                                 </td>
                                 <td data-label="Workflow">
-                                    <button
-                                        className="small-button"
-                                        onClick={() => onUpdate(a)}
-                                    >
-                                        {a.status === "open"
-                                            ? "Submit"
-                                            : a.status === "submitted"
-                                              ? "Verify"
-                                              : a.status === "verified"
-                                                ? "Close"
-                                                : "Reopen"}{" "}
-                                        <ArrowRight size={12} />
-                                    </button>
+                                    {transitions[a.id] ? (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="text-primary"
+                                            onClick={() => onUpdate(a)}
+                                        >
+                                            {
+                                                {
+                                                    submitted: "Submit",
+                                                    verified: "Verify",
+                                                    closed: "Close",
+                                                    open: "Reopen",
+                                                    rejected: "Reject",
+                                                }[transitions[a.id]]
+                                            }
+                                            <ArrowRight className="size-3" />
+                                        </Button>
+                                    ) : (
+                                        <span>Read only</span>
+                                    )}
                                 </td>
                             </tr>
                         ))}

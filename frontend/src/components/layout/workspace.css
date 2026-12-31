@@ -299,13 +299,6 @@ html:has(.sidebar-drawer[open]) { overflow: hidden; }
 }
 .page-subtitle { color: var(--muted); font-size: .9375rem; }
 .heading-actions:empty { display: none; }
-.heading-actions .button {
-    min-height: 39px;
-    padding-inline: 16px;
-    font-size: var(--text);
-    gap: 8px;
-    white-space: nowrap;
-}
 .page-foot {
     justify-content: space-between;
     flex-wrap: wrap;
@@ -337,7 +330,6 @@ html:has(.sidebar-drawer[open]) { overflow: hidden; }
     .page-wrap { padding-block: 20px; }
     .page-heading { flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
     .page-subtitle { font-size: var(--text); }
-    .heading-actions .button { min-height: 42px; }
     .demo-banner { font-size: .75rem; gap: 6px; }
     .demo-banner button { min-height: 38px; }
 }

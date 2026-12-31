@@ -22,27 +22,23 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
-import { toast } from "sonner";
-import type { Action, DemoData, Project, Role } from "@/lib/domain";
+import { typeFor } from "@/lib/project-types";
+import type { WorkspaceData } from "@/lib/api/client";
+import { ActivityFeed } from "@/features/history/history-page";
+import type { Action } from "@/lib/domain";
 import type { Page } from "@/components/layout/navigation";
 import { format, shortDate } from "@/lib/format";
-import { Status, ActivityRow } from "@/components/ui/display";
+import { Status } from "@/components/ui/display";
 import { ActionPage } from "@/features/actions/action-page";
 
 export function Dashboard({
-    role,
-    members,
-    projects,
-    issues,
-    actions,
+    access,
+    onUpdate,
     metrics,
     setPage,
 }: {
-    role: Role;
-    members: DemoData["memberships"];
-    projects: Project[];
-    issues: DemoData["issues"];
-    actions: Action[];
+    access: WorkspaceData;
+    onUpdate: (a: Action) => void;
     metrics: {
         active: number;
         closed: number;
@@ -53,7 +49,14 @@ export function Dashboard({
     };
     setPage: (p: Page) => void;
 }) {
-    if (role === "business_user")
+    const {
+        memberships: members,
+        projects,
+        projectTypes: types,
+        issues,
+        actions,
+    } = access;
+    if (!access.allowed.includes("view_projects"))
         return (
             <div className="dashboard">
                 <div className="stats-grid">
@@ -97,39 +100,43 @@ export function Dashboard({
                     actions={actions}
                     issues={issues}
                     members={members}
-                    onUpdate={() =>
-                        toast(
-                            "Open the action to update its remediation status.",
-                        )
-                    }
+                    onUpdate={onUpdate}
+                    transitions={access.transitions}
                 />
             </div>
         );
-    const pie = [
-        {
-            name: "Low",
-            value: issues.filter((i) => i.severity === 1).length,
-            color: "#85b8a7",
-        },
-        {
-            name: "Moderate",
-            value: issues.filter((i) => i.severity === 2).length,
-            color: "#e8bd68",
-        },
-        {
-            name: "High",
-            value: issues.filter((i) => i.severity >= 3).length,
-            color: "#e47c75",
-        },
-    ];
-    const trend = [
-        { name: "Jan", plan: 22, actual: 18 },
-        { name: "Feb", plan: 34, actual: 31 },
-        { name: "Mar", plan: 48, actual: 43 },
-        { name: "Apr", plan: 62, actual: 55 },
-        { name: "May", plan: 75, actual: 68 },
-        { name: "Jun", plan: 90, actual: 79 },
-    ];
+    const colors = {
+        low: "#85b8a7",
+        medium: "#e8bd68",
+        high: "#e47c75",
+        critical: "#b93237",
+    };
+    const counts = new Map<
+        string,
+        { name: string; color: string; value: number }
+    >();
+    for (const issue of issues) {
+        const name = issue.rating?.label ?? "Unrated";
+        const group = counts.get(name) ?? {
+            name,
+            color: issue.rating ? colors[issue.rating.tone] : "#8695ac",
+            value: 0,
+        };
+        group.value += 1;
+        counts.set(name, group);
+    }
+    const pie = [...counts.values()];
+    const trend =
+        projects.length === 0
+            ? []
+            : [
+                  { name: "Jan", plan: 22, actual: 18 },
+                  { name: "Feb", plan: 34, actual: 31 },
+                  { name: "Mar", plan: 48, actual: 43 },
+                  { name: "Apr", plan: 62, actual: 55 },
+                  { name: "May", plan: 75, actual: 68 },
+                  { name: "Jun", plan: 90, actual: 79 },
+              ];
     return (
         <div className="dashboard">
             <div className="stats-grid">
@@ -167,7 +174,7 @@ export function Dashboard({
                     <div className="panel-heading">
                         <div>
                             <h2>Audit progress</h2>
-                            <p>Planned and completed milestones · 2026</p>
+                            <p>Sample milestone trend · 2026</p>
                         </div>
                         <span className="chart-legend">
                             <i /> Planned <i /> Complete
@@ -278,7 +285,11 @@ export function Dashboard({
                                         paddingAngle={3}
                                     >
                                         {pie.map((x) => (
-                                            <Cell key={x.name} fill={x.color} />
+                                            <Cell
+                                                key={x.name}
+                                                fill={x.color}
+                                                aria-label={`${x.name}: ${x.value}`}
+                                            />
                                         ))}
                                     </Pie>
                                     <Tooltip />
@@ -341,7 +352,8 @@ export function Dashboard({
                                                     {p.name}
                                                 </b>
                                                 <small className="cell-sub">
-                                                    {p.type}
+                                                    {typeFor(types, p)?.name ??
+                                                        "Configuration unavailable"}
                                                 </small>
                                             </td>
                                             <td className="portfolio-owner">
@@ -427,43 +439,25 @@ export function Dashboard({
                     </div>
                 </section>
             </div>
-            <section className="panel activity-panel">
-                <div className="panel-heading">
-                    <div>
-                        <h2>Recent activity</h2>
-                        <p>Latest updates across your projects</p>
+            {access.allowed.includes("view_change_history") && (
+                <section className="panel activity-panel">
+                    <div className="panel-heading">
+                        <div>
+                            <h2>Recent activity</h2>
+                            <p>Latest updates across your projects</p>
+                        </div>
+                        <button
+                            className="text-link"
+                            onClick={() => setPage("history")}
+                        >
+                            History <ArrowRight size={14} />
+                        </button>
                     </div>
-                    <button
-                        className="text-link"
-                        onClick={() => setPage("history")}
-                    >
-                        History <ArrowRight size={14} />
-                    </button>
-                </div>
-                <div className="activity-list">
-                    <ActivityRow
-                        initials="JL"
-                        name="Jordan Lee"
-                        text="submitted a control test"
-                        meta="Procurement review · 24 min ago"
-                        tone="blue"
-                    />
-                    <ActivityRow
-                        initials="RP"
-                        name="Riley Park"
-                        text="submitted remediation evidence"
-                        meta="Payables review · 1 hr ago"
-                        tone="green"
-                    />
-                    <ActivityRow
-                        initials="SK"
-                        name="Sam Kim"
-                        text="updated project scope"
-                        meta="Access review · 3 hrs ago"
-                        tone="amber"
-                    />
-                </div>
-            </section>
+                    <div className="activity-list">
+                        <ActivityFeed data={access} limit={3} />
+                    </div>
+                </section>
+            )}
         </div>
     );
 }

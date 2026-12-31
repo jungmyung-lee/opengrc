@@ -1,3 +1,5 @@
+import type { ProjectType, Values, Rating } from "./project-types";
+import { mockTypes } from "./api/mock-types";
 export type Id = string;
 export type Role =
     "admin" | "project_manager" | "auditor" | "viewer" | "business_user";
@@ -15,6 +17,7 @@ export interface Organization {
     initials: string;
 }
 export interface Membership {
+    userId: Id;
     id: Id;
     organizationId: Id;
     name: string;
@@ -25,7 +28,11 @@ export interface Membership {
 export interface Project {
     id: Id;
     organizationId: Id;
-    type: string;
+    typeId: Id;
+    memberIds: Id[];
+    customFields: Values;
+    rating?: number;
+    round?: string;
     name: string;
     status: ProjectStatus;
     start: string;
@@ -38,6 +45,7 @@ export interface Issue {
     projectId: Id;
     title: string;
     severity: number;
+    rating?: Rating;
     status: IssueStatus;
     assigneeId: Id;
     recommendation: string;
@@ -58,6 +66,7 @@ export interface Test {
     performedById: Id;
 }
 export interface Suggestion {
+    projectId: Id;
     id: Id;
     feature:
         | "risk_control_drafter"
@@ -71,10 +80,19 @@ export interface Suggestion {
     edited?: string;
     state: SuggestionState;
 }
+export interface Activity {
+    organizationId: Id;
+    projectId?: Id;
+    actorId: Id;
+    description: string;
+    when: string;
+}
 export interface DemoData {
+    activity: Activity[];
     organizations: Organization[];
     memberships: Membership[];
     projects: Project[];
+    projectTypes: ProjectType[];
     issues: Issue[];
     actions: Action[];
     tests: Test[];
@@ -115,6 +133,7 @@ export const seed: DemoData = {
     memberships: [
         {
             id: "m-alex",
+            userId: "u-alex",
             organizationId: "org-kestrel",
             name: "Alex Morgan",
             email: "alex@kestrel.demo",
@@ -123,6 +142,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-jordan",
+            userId: "u-jordan",
             organizationId: "org-kestrel",
             name: "Jordan Lee",
             email: "jordan@kestrel.demo",
@@ -131,6 +151,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-riley",
+            userId: "u-riley",
             organizationId: "org-kestrel",
             name: "Riley Park",
             email: "riley@kestrel.demo",
@@ -139,6 +160,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-sam",
+            userId: "u-sam",
             organizationId: "org-kestrel",
             name: "Sam Kim",
             email: "sam@kestrel.demo",
@@ -146,7 +168,17 @@ export const seed: DemoData = {
             status: "ACTIVE",
         },
         {
+            id: "m-kai",
+            userId: "u-kai",
+            organizationId: "org-kestrel",
+            name: "Kai Evans",
+            email: "kai@kestrel.demo",
+            role: "viewer",
+            status: "ACTIVE",
+        },
+        {
             id: "m-taylor",
+            userId: "u-taylor",
             organizationId: "org-kestrel",
             name: "Taylor Chen",
             email: "taylor@kestrel.demo",
@@ -155,6 +187,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-casey",
+            userId: "u-casey",
             organizationId: "org-kestrel",
             name: "Casey Rivera",
             email: "casey@kestrel.demo",
@@ -163,6 +196,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-alex-n",
+            userId: "u-alex",
             organizationId: "org-northstar",
             name: "Alex Morgan",
             email: "alex@northstar.demo",
@@ -171,6 +205,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-nora",
+            userId: "u-nora",
             organizationId: "org-northstar",
             name: "Nora Patel",
             email: "nora@northstar.demo",
@@ -179,6 +214,7 @@ export const seed: DemoData = {
         },
         {
             id: "m-owen",
+            userId: "u-owen",
             organizationId: "org-northstar",
             name: "Owen Brooks",
             email: "owen@northstar.demo",
@@ -186,11 +222,37 @@ export const seed: DemoData = {
             status: "ACTIVE",
         },
     ],
+    activity: [
+        {
+            organizationId: "org-kestrel",
+            projectId: "p-proc",
+            actorId: "m-jordan",
+            description: "submitted AP-CTL-04 for sign-off",
+            when: "2026-06-04T10:24:00Z",
+        },
+        {
+            organizationId: "org-kestrel",
+            projectId: "p-ap",
+            actorId: "m-alex",
+            description: "updated a remediation action",
+            when: "2026-06-03T16:10:00Z",
+        },
+        {
+            organizationId: "org-kestrel",
+            projectId: "p-access",
+            actorId: "m-sam",
+            description: "updated project scope",
+            when: "2026-06-02T12:00:00Z",
+        },
+    ],
+    projectTypes: mockTypes,
     projects: [
         {
             id: "p-proc",
+            memberIds: ["m-alex", "m-jordan"],
             organizationId: "org-kestrel",
-            type: "Procurement audit",
+            typeId: "proc",
+            customFields: {},
             name: "FY26 Procurement & Payables Review",
             status: "fieldwork",
             start: "2026-03-01",
@@ -200,8 +262,10 @@ export const seed: DemoData = {
         },
         {
             id: "p-ap",
+            memberIds: ["m-alex", "m-jordan", "m-kai"],
             organizationId: "org-kestrel",
-            type: "Financial audit",
+            typeId: "finance",
+            customFields: {},
             name: "Accounts Payable Controls",
             status: "reporting",
             start: "2026-01-12",
@@ -211,8 +275,10 @@ export const seed: DemoData = {
         },
         {
             id: "p-access",
+            memberIds: [],
             organizationId: "org-kestrel",
-            type: "IT audit",
+            typeId: "it",
+            customFields: { system: "Directory services" },
             name: "Employee Access Review",
             status: "planning",
             start: "2026-05-01",
@@ -222,8 +288,10 @@ export const seed: DemoData = {
         },
         {
             id: "p-vendor",
+            memberIds: ["m-alex"],
             organizationId: "org-kestrel",
-            type: "Vendor audit",
+            typeId: "vendor",
+            customFields: {},
             name: "Third-party Due Diligence",
             status: "closed",
             start: "2025-10-01",
@@ -233,8 +301,10 @@ export const seed: DemoData = {
         },
         {
             id: "p-north",
+            memberIds: ["m-owen"],
             organizationId: "org-northstar",
-            type: "Operations audit",
+            typeId: "operations",
+            customFields: {},
             name: "Manufacturing Quality Review",
             status: "fieldwork",
             start: "2026-04-01",
@@ -325,6 +395,7 @@ export const seed: DemoData = {
     suggestions: [
         {
             id: "ai-01",
+            projectId: "p-proc",
             feature: "risk_control_drafter",
             original:
                 "Risk: Unauthorized changes to vendor bank details may result in misdirected payments.\nSuggested safeguard: Require dual approval for vendor master updates.",
@@ -332,6 +403,7 @@ export const seed: DemoData = {
         },
         {
             id: "ai-02",
+            projectId: "p-proc",
             feature: "issue_writer",
             original:
                 "Condition: Three sampled invoices had approval after the payment date.\nPotential cause: Workflow routing did not block payment release.",

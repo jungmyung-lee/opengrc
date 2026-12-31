@@ -141,13 +141,26 @@ class ProjectAssignment(models.Model):
         blank=True,
     )
 
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    revoked_by = models.ForeignKey(
+        "accounts.Membership",
+        on_delete=models.PROTECT,
+        related_name="project_assignments_revoked",
+        null=True,
+        blank=True,
+    )
+
+    revocation_reason = models.TextField(blank=True, default="")
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=["project", "membership"],
-                name="uniq_project_assignment_project_member",
+                condition=models.Q(revoked_at__isnull=True),
+                name="uniq_active_project_assignment_project_member",
             ),
         ]
 
@@ -175,6 +188,26 @@ class ProjectAssignment(models.Model):
                 and project_org_id != membership_org_id
             ):
                 errors["membership"] = "Assigned member must belong to the project's organization."
+
+        if self.project_id and self.revoked_by_id:
+            project_org_id = (
+                Project.objects.filter(pk=self.project_id)
+                .values_list("organization_id", flat=True)
+                .first()
+            )
+
+            revoker_org_id = (
+                Membership.objects.filter(pk=self.revoked_by_id)
+                .values_list("organization_id", flat=True)
+                .first()
+            )
+
+            if (
+                project_org_id is not None
+                and revoker_org_id is not None
+                and project_org_id != revoker_org_id
+            ):
+                errors["revoked_by"] = "Revoking member must belong to the project's organization."
 
         if self.project_id and self.assigned_by_id:
             project_org_id = (

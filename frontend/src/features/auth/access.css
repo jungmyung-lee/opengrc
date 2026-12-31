@@ -1,0 +1,37 @@
+.access {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: clamp(16px, 5vw, 56px);
+    background: radial-gradient(ellipse at 15% 0%, #e5e4ff, transparent 65%), var(--canvas);
+}
+.access-panel {
+    width: min(100%, 448px);
+    min-width: 0;
+    background: var(--surface);
+    padding: clamp(22px, 5vw, 40px);
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    box-shadow: 0 18px 60px #1e245411;
+    overflow-wrap: anywhere;
+}
+.access-brand { display: flex; gap: 10px; align-items: center; font-size: 20px; font-weight: 700; letter-spacing: -.7px; }
+.access-panel h1 { margin: 28px 0 8px; font-size: 1.5rem; font-weight: 680; line-height: 1.25; letter-spacing: -.6px; }
+.access-panel > p { color: var(--muted); }
+.access-form { display: grid; gap: 18px; margin-top: 22px; }
+.access-form label { display: grid; gap: 6px; font-weight: 600; }
+.access-form input, .access-form button { min-height: 44px; }
+.demo-hint { background: #f1f1ff; color: #443e84; padding: 14px; margin-top: 16px; border-radius: 10px; font-size: var(--small); }
+.demo-hint p { margin-top: 4px; }
+.account-option { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); padding: 14px; border-radius: 10px; text-align: left; }
+.account-option:hover { background: var(--canvas); border-color: var(--purple); }
+.account-option small { display: block; font-size: var(--small); color: var(--muted); }
+.account-option > svg { margin-left: auto; flex-shrink: 0; }
+.form-error, .access-panel .form-error { background: #fff0ef; color: #97282a; padding: 12px; border-radius: 8px; margin-block: 10px; }
+.loading-message { min-height: 100dvh; display: grid; place-content: center; padding: 20px; color: var(--muted); }
+.sign-out { display: flex; width: 100%; gap: 10px; align-items: center; padding: 10px 14px; color: #dae3f6; }
+.sign-out:hover { color: white; }
+@media (width > 960px) {
+    .sidebar-collapsed .sign-out span { display: none; }
+    .sidebar-collapsed .sign-out { justify-content: center; }
+}

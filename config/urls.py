@@ -26,4 +26,5 @@ urlpatterns = [
         "projects/<int:project_id>/data/",
         include("apps.data_checks.urls"),
     ),
+    path("api/", include("apps.api.urls")),
 ]

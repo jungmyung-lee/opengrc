@@ -68,3 +68,21 @@ export const nav: {
         group: "Administration",
     },
 ];
+
+import type { Permission } from "@/lib/api/client";
+export function visibleNavigation(allowed: Permission[]) {
+    const required: Record<Page, Permission | null> = {
+        dashboard: null,
+        issues: null,
+        actions: null,
+        projects: "view_projects",
+        ai: "view_ai_run_log",
+        members: "manage_memberships",
+        history: "view_change_history",
+        settings: "manage_organization_settings",
+    };
+    return nav.filter((link) => {
+        const permission = required[link.id];
+        return permission === null || allowed.includes(permission);
+    });
+}
