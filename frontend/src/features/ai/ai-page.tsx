@@ -2,26 +2,34 @@
 
 import { Check, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import type { DemoData, Id } from "@/lib/domain";
+import { useState } from "react";
+import type { Change } from "@/lib/api/client";
+import { errorText } from "@/lib/api/http";
+import type { DemoData, Suggestion } from "@/lib/domain";
 import { Button } from "@/components/ui/button";
 import { Status } from "@/components/ui/display";
 
 export function AIPage({
     data,
-    setData,
+    save,
 }: {
     data: DemoData;
-    setData: React.Dispatch<React.SetStateAction<DemoData>>;
+    save: (command: Change) => Promise<void>;
 }) {
     const proposed = data.suggestions.filter((s) => s.state === "proposed");
-    function decide(id: Id, state: "accepted" | "rejected") {
-        setData((d) => ({
-            ...d,
-            suggestions: d.suggestions.map((s) =>
-                s.id === id ? { ...s, state } : s,
-            ),
-        }));
-        toast.success(`Suggestion ${state}`);
+    const [draft, setDraft] = useState<Record<string, string>>({});
+    async function decide(s: Suggestion, state: Suggestion["state"]) {
+        try {
+            await save({
+                kind: "suggestion",
+                id: s.id,
+                edited: draft[s.id] ?? s.edited,
+                state,
+            });
+            if (state !== "proposed") toast.success(`Suggestion ${state}`);
+        } catch (error) {
+            toast.error(errorText(error));
+        }
     }
     return (
         <div className="ai-layout">
@@ -57,22 +65,20 @@ export function AIPage({
                         <div>
                             <label>Human edited payload</label>
                             <textarea
-                                defaultValue={s.edited ?? s.original}
-                                onBlur={(e) => {
-                                    if (e.target.value !== s.original)
-                                        setData((d) => ({
-                                            ...d,
-                                            suggestions: d.suggestions.map(
-                                                (x) =>
-                                                    x.id === s.id
-                                                        ? {
-                                                              ...x,
-                                                              edited: e.target
-                                                                  .value,
-                                                          }
-                                                        : x,
-                                            ),
-                                        }));
+                                value={draft[s.id] ?? s.edited ?? s.original}
+                                readOnly={s.state !== "proposed"}
+                                onChange={(event) =>
+                                    setDraft({
+                                        ...draft,
+                                        [s.id]: event.target.value,
+                                    })
+                                }
+                                onBlur={() => {
+                                    if (
+                                        draft[s.id] !== undefined &&
+                                        draft[s.id] !== s.edited
+                                    )
+                                        void decide(s, "proposed");
                                 }}
                                 aria-label="Human edited payload"
                             />
@@ -85,13 +91,11 @@ export function AIPage({
                             </span>
                             <Button
                                 variant="outline"
-                                onClick={() => decide(s.id, "rejected")}
+                                onClick={() => decide(s, "rejected")}
                             >
                                 Reject
                             </Button>
-                            <Button
-                                onClick={() => decide(s.id, "accepted")}
-                            >
+                            <Button onClick={() => decide(s, "accepted")}>
                                 <Check size={14} /> Accept suggestion
                             </Button>
                         </div>

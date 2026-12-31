@@ -1,6 +1,6 @@
 # openGRC frontend demo
 
-Standalone Next.js App Router frontend for a synthetic internal audit workspace. It has no dependency on Django, API endpoints, a database, or external AI services. Displayed records are fictional and saved in browser local storage.
+Next.js App Router frontend for an internal audit workspace. The default demo runs offline with synthetic records in browser local storage and a separate, tab-scoped mock session.
 
 ## Stack
 
@@ -26,6 +26,8 @@ From `frontend/`, run `npx shadcn@4.24.1 info` to inspect the setup. Preview add
 
 ## Demo accounts
 
+Open `/login` and sign in with the prefilled `alex@kestrel.demo` and password `demo`. Choose an organization to preview the same user as Project Manager in Kestrel or Viewer in Northstar. Single active memberships go directly to the workspace. Only the current user's active memberships appear in the organization switcher. Sign out from the sidebar.
+
 Use the account selector at the bottom of the sidebar to preview active synthetic memberships in each organization. Kestrel Supply Co. includes Admin, Project Manager, Auditor, Viewer (inactive), and Business User memberships. Northstar Components provides a second tenant and a dual-organization user. Inactive and leaver memberships cannot enter the workspace. Frontend role previews are demonstrations, not security controls.
 
 ## Current features
@@ -38,7 +40,11 @@ Use the account selector at the bottom of the sidebar to preview active syntheti
 
 ## Mock data and API migration
 
-Domain interfaces and enum values live in `src/lib/domain.ts`; connected synthetic records are seeded there. `src/lib/mock-store.ts` owns browser persistence and can be replaced by API service implementations. Keep UI-facing service signatures and typed domain models stable when changing transport. Move server state to TanStack Query hooks and map Django REST responses through adapters; do not make components depend on storage paths or database serialization. Membership actor references use string `Id` so bigint IDs can be serialized without JavaScript precision loss.
+The shared client in `src/lib/api/` supplies the session and workspace operations. The view models are internal to the UI. With `NEXT_PUBLIC_API_MODE=mock` (default), the mock adapter uses synthetic data. Other values select a Django adapter that reports missing bindings until the backend confirms operations. Supply the adapter and a confirmed CSRF bootstrap path to `djangoClient` in `src/lib/api/index.ts`. The browser uses same-origin cookies and reads only the CSRF token for writes.
+
+Set the server-only `DJANGO_API_ORIGIN` to the trusted Django origin to enable the optional Next.js proxy at `/api/*`. Keep origin and cookie settings consistent with the public frontend origin in deployment. No Django JSON routes are assumed. A live failure never falls back to mock data.
+
+Domain interfaces and enum values live in `src/lib/domain.ts`; connected synthetic records are seeded there. `src/lib/mock-store.ts` owns browser persistence and can be replaced by API service implementations. Membership actor references use string `Id` so bigint IDs can be serialized without JavaScript precision loss.
 
 ## Folder map
 

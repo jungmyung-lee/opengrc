@@ -9,7 +9,7 @@ export function SettingsPage({
     onReset,
 }: {
     org: DemoData["organizations"][number];
-    onReset: () => void;
+    onReset?: () => void;
 }) {
     return (
         <div className="settings-grid">
@@ -25,40 +25,44 @@ export function SettingsPage({
                 </div>
                 <div className="setting-row">
                     <span>Workspace mode</span>
-                    <b>Local synthetic demo</b>
+                    <b>{onReset ? "Local synthetic demo" : "Django session"}</b>
                 </div>
                 <div className="setting-row">
                     <span>Data persistence</span>
-                    <b>Browser local storage</b>
+                    <b>{onReset ? "Browser local storage" : "Server"}</b>
                 </div>
             </section>
-            <section className="panel settings-card">
-                <span className="settings-icon amber">
-                    <ArrowDownToLine size={18} />
-                </span>
-                <h2>Demo data</h2>
-                <p>
-                    Reset local changes and restore the original demonstration
-                    records.
-                </p>
-                <Button variant="outline" onClick={onReset}>
-                    Reset demo data
-                </Button>
-                <small className="settings-help">
-                    Reset runs locally and does not contact a server.
-                </small>
-            </section>
-            <section className="panel settings-card">
-                <span className="settings-icon blue">
-                    <CircleHelp size={18} />
-                </span>
-                <h2>Future API integration</h2>
-                <p>
-                    UI components use typed domain records. Replace the isolated
-                    mock store with API-backed query services when endpoint
-                    contracts are ready.
-                </p>
-            </section>
+            {onReset && (
+                <>
+                    <section className="panel settings-card">
+                        <span className="settings-icon amber">
+                            <ArrowDownToLine size={18} />
+                        </span>
+                        <h2>Demo data</h2>
+                        <p>
+                            Reset local changes and restore the original
+                            demonstration records.
+                        </p>
+                        <Button variant="outline" onClick={onReset}>
+                            Reset demo data
+                        </Button>
+                        <small className="settings-help">
+                            Reset runs locally and does not contact a server.
+                        </small>
+                    </section>
+                    <section className="panel settings-card">
+                        <span className="settings-icon blue">
+                            <CircleHelp size={18} />
+                        </span>
+                        <h2>Future API integration</h2>
+                        <p>
+                            UI components use typed domain records. Replace the
+                            isolated mock store with API-backed query services
+                            when endpoint contracts are ready.
+                        </p>
+                    </section>
+                </>
+            )}
         </div>
     );
 }

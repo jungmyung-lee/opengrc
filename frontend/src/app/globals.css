@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "../components/layout/workspace.css";
 @import "../features/dashboard/dashboard.css";
+@import "../features/auth/access.css";
 
 @custom-variant dark (&:is(.dark *));
 

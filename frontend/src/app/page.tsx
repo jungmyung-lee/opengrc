@@ -1,4 +1,5 @@
-import { Workspace } from "@/components/workspace";
+import { SessionGate } from "@/features/auth/session-gate";
+
 export default function Home() {
-    return <Workspace />;
+    return <SessionGate />;
 }
