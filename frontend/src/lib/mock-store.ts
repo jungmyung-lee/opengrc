@@ -21,6 +21,11 @@ export function readDemo(): DemoData {
                 seed.suggestions.find((item) => item.id === s.id)?.projectId ??
                 "",
         }));
+        data.activity ??= structuredClone(seed.activity);
+        for (const member of seed.memberships) {
+            if (!data.memberships.some((m) => m.id === member.id))
+                data.memberships.push({ ...member });
+        }
         data.projectTypes ??= seed.projectTypes;
         data.projects = data.projects.map((p) => {
             const legacy = p as typeof p & { type?: string };
@@ -32,7 +37,14 @@ export function readDemo(): DemoData {
                         t.name === legacy.type,
                 )?.id ??
                 "";
-            return { ...p, typeId, customFields: p.customFields ?? {} };
+            return {
+                ...p,
+                typeId,
+                customFields: p.customFields ?? {},
+                memberIds: p.memberIds ??
+                    seed.projects.find((item) => item.id === p.id)
+                        ?.memberIds ?? [p.ownerId],
+            };
         });
         return data;
     } catch {

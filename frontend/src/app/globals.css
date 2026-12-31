@@ -426,3 +426,10 @@ html:has(.modal[open]) { overflow: hidden; }
         .round-arrow:hover { transform: translateX(2px); }
     }
 }
+
+.team-heading { margin-block: 20px 8px; font-weight: 650; }
+.team-line, .team-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.team-line { justify-content: space-between; border-top: 1px solid var(--line); padding-block: 12px; }
+.team-line small { display: block; color: var(--muted); }
+.activity-row > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.modal-content > p { overflow-wrap: anywhere; }

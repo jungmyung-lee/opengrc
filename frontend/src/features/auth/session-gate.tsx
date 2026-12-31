@@ -160,6 +160,7 @@ function ActiveWorkspace({
     problem: string;
     onExpiry: () => void;
 }) {
+    const cache = useQueryClient();
     const query = useQuery({
         queryKey: ["workspace", account.id, account.role],
         gcTime: 0,
@@ -173,8 +174,18 @@ function ActiveWorkspace({
     async function save(command: Change) {
         try {
             await client.change(account.id, command);
-            await query.refetch();
+            if (
+                cache.getQueryData<Session>(sessionKey)?.activeId !== account.id
+            )
+                return;
+            if (command.kind === "membership" && command.id === account.id) {
+                await cache.invalidateQueries({ queryKey: sessionKey });
+            } else await query.refetch();
         } catch (error) {
+            if (
+                cache.getQueryData<Session>(sessionKey)?.activeId !== account.id
+            )
+                throw error;
             if (expired(error)) onExpiry();
             else if (error instanceof ApiError && error.status === 403)
                 await query.refetch();

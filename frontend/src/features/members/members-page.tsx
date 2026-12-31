@@ -1,23 +1,28 @@
 "use client";
 
-import { LockKeyhole } from "lucide-react";
-import { roleLabels, type DemoData, type Role } from "@/lib/domain";
+import { useState } from "react";
+import { MemberDialog } from "./member-dialog";
+import { Button } from "@/components/ui/button";
+import type { Change } from "@/lib/api/client";
+import { roleLabels, type DemoData } from "@/lib/domain";
 import { Status } from "@/components/ui/display";
 
 export function MembersPage({
     members,
-    role,
+    save,
 }: {
     members: DemoData["memberships"];
-    role: Role;
+    save: (command: Change) => Promise<void>;
 }) {
+    const [selected, setSelected] = useState("");
+    const current = members.find((m) => m.id === selected);
     return (
         <>
             <section className="panel register-panel">
                 <div className="panel-heading">
                     <div>
                         <h2>Organization members</h2>
-                        <p>Membership roles and access status · demo view</p>
+                        <p>Manage roles, access and rehires</p>
                     </div>
                     <span className="count-chip">{members.length} members</span>
                 </div>
@@ -54,9 +59,14 @@ export function MembersPage({
                                         <Status value={m.status} />
                                     </td>
                                     <td data-label="Access">
-                                        {m.status === "ACTIVE"
-                                            ? "Workspace enabled"
-                                            : "Access unavailable"}
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            aria-label={`Manage ${m.name}`}
+                                            onClick={() => setSelected(m.id)}
+                                        >
+                                            Manage
+                                        </Button>
                                     </td>
                                 </tr>
                             ))}
@@ -64,14 +74,17 @@ export function MembersPage({
                     </table>
                 </div>
             </section>
-            <div className="info-banner">
-                <LockKeyhole size={17} />
-                <span>
-                    <b>Frontend role preview</b> The selected {roleLabels[role]}{" "}
-                    experience demonstrates role-aware screens. Client-side
-                    controls do not enforce access security.
-                </span>
-            </div>
+            {current && (
+                <MemberDialog
+                    member={current}
+                    save={save}
+                    close={() => setSelected("")}
+                />
+            )}
+            <p className="info-banner">
+                Changes require a reason and appear in audit history. Keep at
+                least one active Admin.
+            </p>
         </>
     );
 }

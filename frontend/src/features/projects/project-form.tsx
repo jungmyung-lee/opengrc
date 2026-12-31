@@ -78,11 +78,7 @@ export function ProjectForm({
             round: String(form.get("round") ?? "") || undefined,
             customFields: readFields(type.fields, form),
         };
-        const problem = !draft.name
-            ? "Enter a project name."
-            : draft.start && draft.end && draft.start > draft.end
-              ? "End date must be on or after the start date."
-              : validateConfiguration(type, draft);
+        const problem = validateConfiguration(type, draft);
         if (problem) {
             setError(problem);
             return;

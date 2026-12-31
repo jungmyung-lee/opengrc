@@ -1,11 +1,14 @@
 "use client";
 
-import { Filter, MoreHorizontal, Search } from "lucide-react";
+import { useState } from "react";
+import type { Change, WorkspaceData } from "@/lib/api/client";
+import { TeamDialog } from "./team-dialog";
+import { Filter, Users, Search } from "lucide-react";
 import { typeFor, type ProjectType } from "@/lib/project-types";
 import { ProjectConfiguration } from "./project-form";
-import { toast } from "sonner";
+
 import type { Membership, Project } from "@/lib/domain";
-import { format, shortDate } from "@/lib/format";
+import { shortDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Status, Empty } from "@/components/ui/display";
 
@@ -16,6 +19,8 @@ export function ProjectPage({
     query,
     setQuery,
     onNew,
+    teams,
+    save,
 }: {
     projects: Project[];
     types: ProjectType[];
@@ -23,13 +28,18 @@ export function ProjectPage({
     query: string;
     setQuery: (q: string) => void;
     onNew?: () => void;
+    teams: WorkspaceData["teams"];
+    save: (command: Change) => Promise<void>;
 }) {
+    const [selected, select] = useState("");
+    const current = projects.find((p) => p.id === selected);
+    const showTeam = projects.some((p) => teams[p.id]);
     return (
         <section className="panel register-panel">
             <div className="panel-heading">
                 <div>
                     <h2>Project register</h2>
-                    <p>Projects visible to the selected demo membership</p>
+                    <p>Projects available in your active organization</p>
                 </div>
                 <Button variant="outline" onClick={() => setQuery("")}>
                     <Filter size={14} /> Clear filters
@@ -57,7 +67,7 @@ export function ProjectPage({
                             <th>STATUS</th>
                             <th>PERIOD</th>
                             <th>PROGRESS</th>
-                            <th />
+                            {showTeam && <th>TEAM</th>}
                         </tr>
                     </thead>
                     <tbody>
@@ -95,26 +105,30 @@ export function ProjectPage({
                                         <small>{p.progress}%</small>
                                     </div>
                                 </td>
-                                <td data-label="Options">
-                                    <button
-                                        className="row-action"
-                                        aria-label={`More options for ${p.name}`}
-                                        onClick={() =>
-                                            toast(
-                                                `${p.name} · ${format(p.status)}`,
-                                            )
-                                        }
-                                    >
-                                        <MoreHorizontal size={16} />
-                                    </button>
-                                </td>
+                                {showTeam && (
+                                    <td data-label="Team">
+                                        {teams[p.id] && (
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                aria-label={`Manage team for ${p.name}`}
+                                                onClick={() => select(p.id)}
+                                            >
+                                                <Users /> Team (
+                                                {p.memberIds.length})
+                                            </Button>
+                                        )}
+                                    </td>
+                                )}
                             </tr>
                         ))}
                     </tbody>
                 </table>
                 {!projects.length && (
                     <Empty
-                        title="No matching projects"
+                        title={
+                            query ? "No matching projects" : "No projects yet"
+                        }
                         body={
                             onNew
                                 ? "Try another search or create a project."
@@ -126,8 +140,17 @@ export function ProjectPage({
             </div>
             <div className="table-footer">
                 Showing {projects.length} projects
-                <span>Portfolio state is saved in this browser</span>
+                {query && <span>Filtered results</span>}
             </div>
+            {current && teams[current.id] && (
+                <TeamDialog
+                    project={current}
+                    members={members}
+                    team={teams[current.id]}
+                    save={save}
+                    close={() => select("")}
+                />
+            )}
         </section>
     );
 }

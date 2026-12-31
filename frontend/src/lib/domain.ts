@@ -29,6 +29,7 @@ export interface Project {
     id: Id;
     organizationId: Id;
     typeId: Id;
+    memberIds: Id[];
     customFields: Values;
     rating?: number;
     round?: string;
@@ -79,7 +80,15 @@ export interface Suggestion {
     edited?: string;
     state: SuggestionState;
 }
+export interface Activity {
+    organizationId: Id;
+    projectId?: Id;
+    actorId: Id;
+    description: string;
+    when: string;
+}
 export interface DemoData {
+    activity: Activity[];
     organizations: Organization[];
     memberships: Membership[];
     projects: Project[];
@@ -159,6 +168,15 @@ export const seed: DemoData = {
             status: "ACTIVE",
         },
         {
+            id: "m-kai",
+            userId: "u-kai",
+            organizationId: "org-kestrel",
+            name: "Kai Evans",
+            email: "kai@kestrel.demo",
+            role: "viewer",
+            status: "ACTIVE",
+        },
+        {
             id: "m-taylor",
             userId: "u-taylor",
             organizationId: "org-kestrel",
@@ -204,10 +222,34 @@ export const seed: DemoData = {
             status: "ACTIVE",
         },
     ],
+    activity: [
+        {
+            organizationId: "org-kestrel",
+            projectId: "p-proc",
+            actorId: "m-jordan",
+            description: "submitted AP-CTL-04 for sign-off",
+            when: "2026-06-04T10:24:00Z",
+        },
+        {
+            organizationId: "org-kestrel",
+            projectId: "p-ap",
+            actorId: "m-alex",
+            description: "updated a remediation action",
+            when: "2026-06-03T16:10:00Z",
+        },
+        {
+            organizationId: "org-kestrel",
+            projectId: "p-access",
+            actorId: "m-sam",
+            description: "updated project scope",
+            when: "2026-06-02T12:00:00Z",
+        },
+    ],
     projectTypes: mockTypes,
     projects: [
         {
             id: "p-proc",
+            memberIds: ["m-alex", "m-jordan"],
             organizationId: "org-kestrel",
             typeId: "proc",
             customFields: {},
@@ -220,6 +262,7 @@ export const seed: DemoData = {
         },
         {
             id: "p-ap",
+            memberIds: ["m-alex", "m-jordan", "m-kai"],
             organizationId: "org-kestrel",
             typeId: "finance",
             customFields: {},
@@ -232,6 +275,7 @@ export const seed: DemoData = {
         },
         {
             id: "p-access",
+            memberIds: [],
             organizationId: "org-kestrel",
             typeId: "it",
             customFields: { system: "Directory services" },
@@ -244,6 +288,7 @@ export const seed: DemoData = {
         },
         {
             id: "p-vendor",
+            memberIds: ["m-alex"],
             organizationId: "org-kestrel",
             typeId: "vendor",
             customFields: {},
@@ -256,6 +301,7 @@ export const seed: DemoData = {
         },
         {
             id: "p-north",
+            memberIds: ["m-owen"],
             organizationId: "org-northstar",
             typeId: "operations",
             customFields: {},

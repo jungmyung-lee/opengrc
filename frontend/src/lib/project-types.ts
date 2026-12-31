@@ -39,6 +39,15 @@ export function validateConfiguration(
     type: ProjectType,
     project: ProjectDraft,
 ) {
+    if (!project.name.trim() || project.name.trim().length > 255)
+        return "Enter a project name of up to 255 characters.";
+    if (
+        (project.start && !validDate(project.start)) ||
+        (project.end && !validDate(project.end))
+    )
+        return "Enter a valid project period.";
+    if (project.start && project.end && project.start > project.end)
+        return "End date must be on or after the start date.";
     if (project.rating !== undefined && !ratingFor(type, project.rating))
         return "Choose a rating from the selected scale.";
     if (project.round && !type.rounds.includes(project.round))

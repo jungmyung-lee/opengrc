@@ -9,9 +9,10 @@ import {
 } from "lucide-react";
 import { roleLabels, type Membership, type Organization } from "@/lib/domain";
 import { format } from "@/lib/format";
-import { nav, type Page } from "./navigation";
+import type { nav, Page } from "./navigation";
 
 interface SidebarProps {
+    nav: typeof nav;
     mobileOpen: boolean;
     setMobileOpen: (open: boolean) => void;
     orgId: string;
@@ -26,6 +27,7 @@ interface SidebarProps {
     issueCount: number;
 }
 export function AppSidebar({
+    nav,
     mobileOpen,
     setMobileOpen,
     orgId,

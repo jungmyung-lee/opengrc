@@ -133,6 +133,51 @@ describe("session and membership selection", () => {
 });
 
 describe("workspace navigation", () => {
+    it("adds a project team member and reflects it in the register", async () => {
+        await enter();
+        fireEvent.click(screen.getByRole("button", { name: "View projects" }));
+        fireEvent.click(
+            screen.getByRole("button", { name: /Manage team for FY26/ }),
+        );
+        const dialog = within(
+            screen.getByRole("dialog", { name: "Manage project team" }),
+        );
+        fireEvent.change(
+            dialog.getByRole("combobox", { name: "Assign a member" }),
+            { target: { value: "m-kai" } },
+        );
+        fireEvent.click(
+            dialog.getByRole("button", { name: "Assign to project" }),
+        );
+        expect(
+            await dialog.findByRole("button", { name: "Remove Kai Evans" }),
+        ).toBeTruthy();
+        fireEvent.click(dialog.getByRole("button", { name: "Done" }));
+        expect(
+            screen.getByRole("button", { name: /Manage team for FY26/ })
+                .textContent,
+        ).toContain("(3)");
+    });
+    it("hides project creation for auditors and the entire portfolio for business users", async () => {
+        await enter();
+        fireEvent.change(screen.getByLabelText("Choose active demo account"), {
+            target: { value: "m-jordan" },
+        });
+        await screen.findByText("Good morning, Jordan");
+        fireEvent.click(screen.getByRole("button", { name: "View projects" }));
+        expect(
+            screen.queryByRole("button", { name: "New project" }),
+        ).toBeNull();
+        fireEvent.change(screen.getByLabelText("Choose active demo account"), {
+            target: { value: "m-riley" },
+        });
+        await screen.findByText("Good morning, Riley");
+        expect(screen.queryByRole("button", { name: "Projects" })).toBeNull();
+        expect(screen.queryByLabelText("Search projects")).toBeNull();
+        expect(
+            screen.queryByText("Update aged invoice approval workflow"),
+        ).toBeNull();
+    });
     it("replaces fields and persists the selected scale and testing round", async () => {
         await enter();
         fireEvent.click(screen.getByRole("button", { name: "View projects" }));

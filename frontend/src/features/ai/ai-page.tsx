@@ -3,9 +3,9 @@
 import { Check, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useState } from "react";
-import type { Change } from "@/lib/api/client";
+import type { Change, WorkspaceData } from "@/lib/api/client";
 import { errorText } from "@/lib/api/http";
-import type { DemoData, Suggestion } from "@/lib/domain";
+import type { Suggestion } from "@/lib/domain";
 import { Button } from "@/components/ui/button";
 import { Status } from "@/components/ui/display";
 
@@ -13,10 +13,12 @@ export function AIPage({
     data,
     save,
 }: {
-    data: DemoData;
+    data: WorkspaceData;
     save: (command: Change) => Promise<void>;
 }) {
-    const proposed = data.suggestions.filter((s) => s.state === "proposed");
+    const proposed = data.suggestions.filter((s) =>
+        data.reviewable.includes(s.id),
+    );
     const [draft, setDraft] = useState<Record<string, string>>({});
     async function decide(s: Suggestion, state: Suggestion["state"]) {
         try {
@@ -66,7 +68,7 @@ export function AIPage({
                             <label>Human edited payload</label>
                             <textarea
                                 value={draft[s.id] ?? s.edited ?? s.original}
-                                readOnly={s.state !== "proposed"}
+                                readOnly={!data.reviewable.includes(s.id)}
                                 onChange={(event) =>
                                     setDraft({
                                         ...draft,
@@ -75,6 +77,7 @@ export function AIPage({
                                 }
                                 onBlur={() => {
                                     if (
+                                        data.reviewable.includes(s.id) &&
                                         draft[s.id] !== undefined &&
                                         draft[s.id] !== s.edited
                                     )
@@ -84,7 +87,7 @@ export function AIPage({
                             />
                         </div>
                     </div>
-                    {s.state === "proposed" && (
+                    {data.reviewable.includes(s.id) && (
                         <div className="suggestion-actions">
                             <span>
                                 Original payload stays preserved when you edit.
@@ -106,7 +109,7 @@ export function AIPage({
                 <div className="empty-state">
                     <Sparkles size={20} />
                     <h3>Review queue is clear</h3>
-                    <p>Accepted and rejected suggestions remain in the log.</p>
+                    <p>There are no decisions waiting for you.</p>
                 </div>
             )}
         </div>
