@@ -1,6 +1,8 @@
 "use client";
 
 import { Filter, MoreHorizontal, Search } from "lucide-react";
+import { typeFor, type ProjectType } from "@/lib/project-types";
+import { ProjectConfiguration } from "./project-form";
 import { toast } from "sonner";
 import type { Membership, Project } from "@/lib/domain";
 import { format, shortDate } from "@/lib/format";
@@ -9,12 +11,14 @@ import { Status, Empty } from "@/components/ui/display";
 
 export function ProjectPage({
     projects,
+    types,
     members,
     query,
     setQuery,
     onNew,
 }: {
     projects: Project[];
+    types: ProjectType[];
     members: Membership[];
     query: string;
     setQuery: (q: string) => void;
@@ -63,7 +67,12 @@ export function ProjectPage({
                                     <b className="project-name">{p.name}</b>
                                     <small className="cell-sub">{p.id}</small>
                                 </td>
-                                <td data-label="Type">{p.type}</td>
+                                <td data-label="Type">
+                                    <ProjectConfiguration
+                                        type={typeFor(types, p)}
+                                        project={p}
+                                    />
+                                </td>
                                 <td data-label="Owner">
                                     {members.find((m) => m.id === p.ownerId)
                                         ?.name ?? "Unassigned"}

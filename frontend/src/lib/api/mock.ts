@@ -1,3 +1,4 @@
+import { ratingFor, typeFor, validateConfiguration } from "@/lib/project-types";
 import { readDemo, writeDemo, resetDemo } from "@/lib/mock-store";
 import type { DemoData, Id } from "@/lib/domain";
 import type { Client, Session } from "./client";
@@ -79,7 +80,20 @@ function currentScope(activeId: Id) {
         organizations: [actor.organization],
         memberships: data.memberships.filter((m) => m.organizationId === org),
         projects,
-        issues,
+        projectTypes:
+            actor.role === "business_user"
+                ? []
+                : data.projectTypes.filter((t) => t.organizationId === org),
+        issues: issues.map((i) => {
+            const project = data.projects.find((p) => p.id === i.projectId);
+            return {
+                ...i,
+                rating: ratingFor(
+                    project && typeFor(data.projectTypes, project),
+                    i.severity,
+                ),
+            };
+        }),
         tests: data.tests.filter((t) => ids.has(t.projectId)),
         actions: data.actions.filter(
             (a) =>
@@ -115,9 +129,15 @@ export const demoClient: Client = {
     async change(activeId, command) {
         const { data, view, actor } = currentScope(activeId);
         switch (command.kind) {
-            case "create":
+            case "create": {
                 if (!["admin", "project_manager"].includes(actor.role))
                     throw new ApiError(403);
+                const type = view.projectTypes.find(
+                    (t) => t.id === command.project.typeId,
+                );
+                if (!type) throw new ApiError(404);
+                const error = validateConfiguration(type, command.project);
+                if (error) throw new ApiError(400, error);
                 data.projects = [
                     {
                         ...command.project,
@@ -130,6 +150,7 @@ export const demoClient: Client = {
                     ...data.projects,
                 ];
                 break;
+            }
             case "action":
                 if (!view.actions.some((a) => a.id === command.id))
                     throw new ApiError(404);
