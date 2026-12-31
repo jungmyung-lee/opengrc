@@ -356,6 +356,7 @@ def project_detail(request, project_id):
     serializer = ProjectSerializer(
         data=request.data,
         partial=True,
+        context={"request": request},
     )
     serializer.is_valid(raise_exception=True)
 

@@ -873,6 +873,41 @@ class ProjectAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["name"], "Updated Financial Audit")
 
+    def test_admin_can_update_project_type(self):
+        project = self.create_project()
+
+        new_project_type = ProjectType.objects.create(
+            organization=self.organization,
+            name="Security Audit",
+            labels={},
+            rating_scales={},
+            testing_rounds=[],
+            custom_field_defs=[],
+        )
+
+        response = self.client.patch(
+            reverse(
+                "api:project-detail",
+                kwargs={"project_id": project.pk},
+            ),
+            {
+                "project_type": new_project_type.pk,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["project_type"],
+            new_project_type.pk,
+        )
+
+        project.refresh_from_db()
+        self.assertEqual(
+            project.project_type_id,
+            new_project_type.pk,
+        )
+
     def test_project_from_another_organization_returns_404(self):
         other_organization = Organization.objects.create(
             name="Foreign Project Organization",
