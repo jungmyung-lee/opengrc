@@ -1,6 +1,7 @@
 import json
 
 from django.contrib.auth import authenticate, login, logout
+from django.core.exceptions import PermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.http import Http404, JsonResponse
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -11,9 +12,21 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from apps.accounts import services as account_services
 from apps.accounts.middleware import ACTIVE_ORGANIZATION_SESSION_KEY
-from apps.accounts.models import Membership
+from apps.accounts.models import (
+    Membership,
+    MembershipRoleHistory,
+    MembershipStatusHistory,
+)
+from apps.accounts.permissions import can
 from apps.api.serializers import (
+    MembershipRehireSerializer,
+    MembershipRoleHistorySerializer,
+    MembershipRoleUpdateSerializer,
+    MembershipSerializer,
+    MembershipStatusHistorySerializer,
+    MembershipStatusUpdateSerializer,
     ProjectAssignmentCreateSerializer,
     ProjectAssignmentRevokeSerializer,
     ProjectAssignmentSerializer,
@@ -463,3 +476,188 @@ def project_assignment_revoke(request, project_id, assignment_id):
         _raise_api_validation_error(exc)
 
     return Response(ProjectAssignmentSerializer(revoked_assignment).data)
+
+
+def _get_organization_membership(request, membership_id):
+    """
+    Retrieve a membership belonging to the active organization.
+
+    A membership from another organization is deliberately
+    indistinguishable from a nonexistent membership.
+    """
+    membership = (
+        Membership.objects.filter(
+            pk=membership_id,
+            organization_id=request.membership.organization_id,
+        )
+        .select_related("user", "organization")
+        .first()
+    )
+
+    if membership is None:
+        raise Http404("Member not found.")
+
+    return membership
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def member_list(request):
+    """List all memberships in the active organization."""
+
+    if not can(request, "manage_memberships"):
+        raise PermissionDenied("Only Admins can manage memberships.")
+
+    memberships = (
+        Membership.objects.filter(
+            organization_id=request.membership.organization_id,
+        )
+        .select_related("user")
+        .order_by("pk")
+    )
+
+    serializer = MembershipSerializer(memberships, many=True)
+
+    return Response(serializer.data)
+
+
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated])
+def member_role_update(request, membership_id):
+    """Change a member's role."""
+
+    target_membership = _get_organization_membership(
+        request,
+        membership_id,
+    )
+
+    serializer = MembershipRoleUpdateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        membership = account_services.change_membership_role(
+            actor_membership=request.membership,
+            target_membership=target_membership,
+            new_role=serializer.validated_data["role"],
+            reason=serializer.validated_data["reason"],
+        )
+    except DjangoValidationError as exc:
+        _raise_api_validation_error(exc)
+
+    return Response(MembershipSerializer(membership).data)
+
+
+@api_view(["PATCH"])
+@permission_classes([IsAuthenticated])
+def member_status_update(request, membership_id):
+    """Change a member's status."""
+
+    target_membership = _get_organization_membership(
+        request,
+        membership_id,
+    )
+
+    serializer = MembershipStatusUpdateSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        membership = account_services.change_membership_status(
+            actor_membership=request.membership,
+            target_membership=target_membership,
+            new_status=serializer.validated_data["status"],
+            reason=serializer.validated_data["reason"],
+        )
+    except DjangoValidationError as exc:
+        _raise_api_validation_error(exc)
+
+    return Response(MembershipSerializer(membership).data)
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def member_rehire(request, membership_id):
+    """Rehire a membership with LEAVER status."""
+
+    target_membership = _get_organization_membership(
+        request,
+        membership_id,
+    )
+
+    serializer = MembershipRehireSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    try:
+        membership = account_services.rehire_membership(
+            actor_membership=request.membership,
+            target_membership=target_membership,
+            reason=serializer.validated_data["reason"],
+        )
+    except DjangoValidationError as exc:
+        _raise_api_validation_error(exc)
+
+    return Response(MembershipSerializer(membership).data)
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def member_history(request, membership_id):
+    """Return combined chronological role and status history."""
+
+    if not can(request, "manage_memberships"):
+        raise PermissionDenied("Only Admins can view membership history.")
+
+    membership = _get_organization_membership(
+        request,
+        membership_id,
+    )
+
+    role_history = MembershipRoleHistory.objects.filter(
+        membership=membership,
+    ).select_related("changed_by__user")
+
+    status_history = MembershipStatusHistory.objects.filter(
+        membership=membership,
+    ).select_related("changed_by__user")
+
+    history = []
+
+    for entry in role_history:
+        history.append(
+            {
+                "timestamp": entry.created_at,
+                "type": "role",
+                "data": entry,
+            }
+        )
+
+    for entry in status_history:
+        history.append(
+            {
+                "timestamp": entry.created_at,
+                "type": "status",
+                "data": entry,
+            }
+        )
+
+    history.sort(
+        key=lambda entry: entry["timestamp"],
+        reverse=True,
+    )
+
+    response_data = []
+
+    for entry in history:
+        serializer_class = (
+            MembershipRoleHistorySerializer
+            if entry["type"] == "role"
+            else MembershipStatusHistorySerializer
+        )
+
+        response_data.append(
+            {
+                **serializer_class(entry["data"]).data,
+                "type": entry["type"],
+            }
+        )
+
+    return Response(response_data)

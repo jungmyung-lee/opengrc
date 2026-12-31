@@ -2,6 +2,11 @@ from collections.abc import Mapping
 
 from rest_framework import serializers
 
+from apps.accounts.models import (
+    Membership,
+    MembershipRoleHistory,
+    MembershipStatusHistory,
+)
 from apps.audits.models import Project, ProjectAssignment, ProjectType
 
 
@@ -184,3 +189,102 @@ class ProjectAssignmentRevokeSerializer(serializers.Serializer):
                 )
 
         return super().to_internal_value(data)
+
+
+class MembershipSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source="user.username", read_only=True)
+    email = serializers.EmailField(source="user.email", read_only=True)
+
+    class Meta:
+        model = Membership
+        fields = (
+            "id",
+            "username",
+            "email",
+            "role",
+            "status",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+
+class MembershipRoleUpdateSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=Membership.Role.choices)
+    reason = serializers.CharField(allow_blank=False, trim_whitespace=True)
+
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            unknown_fields = set(data.keys()) - {"role", "reason"}
+
+            if unknown_fields:
+                raise serializers.ValidationError(
+                    {"non_field_errors": [f"Unknown fields: {', '.join(sorted(unknown_fields))}"]}
+                )
+
+        return super().to_internal_value(data)
+
+
+class MembershipStatusUpdateSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=Membership.Status.choices)
+    reason = serializers.CharField(allow_blank=False, trim_whitespace=True)
+
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            unknown_fields = set(data.keys()) - {"status", "reason"}
+
+            if unknown_fields:
+                raise serializers.ValidationError(
+                    {"non_field_errors": [f"Unknown fields: {', '.join(sorted(unknown_fields))}"]}
+                )
+
+        return super().to_internal_value(data)
+
+
+class MembershipRehireSerializer(serializers.Serializer):
+    reason = serializers.CharField(allow_blank=False, trim_whitespace=True)
+
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            unknown_fields = set(data.keys()) - {"reason"}
+
+            if unknown_fields:
+                raise serializers.ValidationError(
+                    {"non_field_errors": [f"Unknown fields: {', '.join(sorted(unknown_fields))}"]}
+                )
+
+        return super().to_internal_value(data)
+
+
+class MembershipRoleHistorySerializer(serializers.ModelSerializer):
+    changed_by_username = serializers.CharField(
+        source="changed_by.user.username",
+        read_only=True,
+    )
+
+    class Meta:
+        model = MembershipRoleHistory
+        fields = (
+            "old_role",
+            "new_role",
+            "changed_by_username",
+            "reason",
+            "created_at",
+        )
+
+
+class MembershipStatusHistorySerializer(serializers.ModelSerializer):
+    changed_by_username = serializers.CharField(
+        source="changed_by.user.username",
+        read_only=True,
+    )
+
+    class Meta:
+        model = MembershipStatusHistory
+        fields = (
+            "old_status",
+            "new_status",
+            "changed_by_username",
+            "reason",
+            "created_at",
+        )

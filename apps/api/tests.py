@@ -4,7 +4,13 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.middleware import ACTIVE_ORGANIZATION_SESSION_KEY
-from apps.accounts.models import Membership, Organization, User
+from apps.accounts.models import (
+    Membership,
+    MembershipRoleHistory,
+    MembershipStatusHistory,
+    Organization,
+    User,
+)
 from apps.audits import services
 from apps.audits.models import Project, ProjectAssignment, ProjectType
 
@@ -1303,3 +1309,439 @@ class ProjectAssignmentAPITests(TestCase):
         response = client.get(self.assignment_url())
 
         self.assertEqual(response.status_code, 401)
+
+
+class MembershipAPITests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+        self.organization = Organization.objects.create(
+            name="Membership API Organization",
+        )
+
+        self.admin = User.objects.create_user(
+            username="membership-admin",
+            email="admin@example.com",
+            password="test-password",
+        )
+
+        self.admin_membership = Membership.objects.create(
+            user=self.admin,
+            organization=self.organization,
+            role=Membership.Role.ADMIN,
+            status=Membership.Status.ACTIVE,
+        )
+
+        self.member = User.objects.create_user(
+            username="membership-user",
+            email="member@example.com",
+            password="test-password",
+        )
+
+        self.member_membership = Membership.objects.create(
+            user=self.member,
+            organization=self.organization,
+            role=Membership.Role.AUDITOR,
+            status=Membership.Status.ACTIVE,
+        )
+
+        self.client.force_login(self.admin)
+
+    def member_url(self, membership_id):
+        return reverse(
+            "api:member-role-update",
+            kwargs={"membership_id": membership_id},
+        )
+
+    def test_admin_can_list_all_membership_statuses(self):
+        inactive_user = User.objects.create_user(username="inactive-member")
+        leaver_user = User.objects.create_user(username="leaver-member")
+
+        inactive_membership = Membership.objects.create(
+            user=inactive_user,
+            organization=self.organization,
+            role=Membership.Role.VIEWER,
+            status=Membership.Status.INACTIVE,
+        )
+
+        leaver_membership = Membership.objects.create(
+            user=leaver_user,
+            organization=self.organization,
+            role=Membership.Role.BUSINESS_USER,
+            status=Membership.Status.LEAVER,
+        )
+
+        response = self.client.get(reverse("api:member-list"))
+
+        self.assertEqual(response.status_code, 200)
+
+        returned_ids = {item["id"] for item in response.data}
+
+        self.assertEqual(
+            returned_ids,
+            {
+                self.admin_membership.pk,
+                self.member_membership.pk,
+                inactive_membership.pk,
+                leaver_membership.pk,
+            },
+        )
+
+    def test_non_admin_cannot_list_members(self):
+        client = APIClient()
+        client.force_login(self.member)
+
+        response = client.get(reverse("api:member-list"))
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_admin_can_change_member_role(self):
+        response = self.client.patch(
+            self.member_url(self.member_membership.pk),
+            {
+                "role": Membership.Role.PROJECT_MANAGER,
+                "reason": "Responsibilities changed",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["role"],
+            Membership.Role.PROJECT_MANAGER,
+        )
+
+        self.member_membership.refresh_from_db()
+
+        self.assertEqual(
+            self.member_membership.role,
+            Membership.Role.PROJECT_MANAGER,
+        )
+
+        self.assertTrue(
+            MembershipRoleHistory.objects.filter(
+                membership=self.member_membership,
+                old_role=Membership.Role.AUDITOR,
+                new_role=Membership.Role.PROJECT_MANAGER,
+            ).exists()
+        )
+
+    def test_admin_can_change_member_status(self):
+        response = self.client.patch(
+            reverse(
+                "api:member-status-update",
+                kwargs={"membership_id": self.member_membership.pk},
+            ),
+            {
+                "status": Membership.Status.INACTIVE,
+                "reason": "Temporary access suspension",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["status"],
+            Membership.Status.INACTIVE,
+        )
+
+        self.member_membership.refresh_from_db()
+
+        self.assertEqual(
+            self.member_membership.status,
+            Membership.Status.INACTIVE,
+        )
+
+    def test_admin_can_rehire_leaver(self):
+        self.member_membership.status = Membership.Status.LEAVER
+        self.member_membership.save(update_fields=["status"])
+
+        response = self.client.post(
+            reverse(
+                "api:member-rehire",
+                kwargs={"membership_id": self.member_membership.pk},
+            ),
+            {"reason": "Returning to the organization"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.data["status"],
+            Membership.Status.ACTIVE,
+        )
+
+        self.member_membership.refresh_from_db()
+
+        self.assertEqual(
+            self.member_membership.status,
+            Membership.Status.ACTIVE,
+        )
+
+    def test_ordinary_status_update_cannot_reactivate_leaver(self):
+        self.member_membership.status = Membership.Status.LEAVER
+        self.member_membership.save(update_fields=["status"])
+
+        response = self.client.patch(
+            reverse(
+                "api:member-status-update",
+                kwargs={"membership_id": self.member_membership.pk},
+            ),
+            {
+                "status": Membership.Status.ACTIVE,
+                "reason": "Returning",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_cross_organization_member_returns_404(self):
+        other_organization = Organization.objects.create(
+            name="Another Organization",
+        )
+
+        foreign_user = User.objects.create_user(
+            username="foreign-member",
+        )
+
+        foreign_membership = Membership.objects.create(
+            user=foreign_user,
+            organization=other_organization,
+            role=Membership.Role.AUDITOR,
+            status=Membership.Status.ACTIVE,
+        )
+
+        response = self.client.patch(
+            self.member_url(foreign_membership.pk),
+            {
+                "role": Membership.Role.VIEWER,
+                "reason": "Test",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_role_update_rejects_missing_reason(self):
+        response = self.client.patch(
+            self.member_url(self.member_membership.pk),
+            {"role": Membership.Role.VIEWER},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_role_update_rejects_unknown_fields(self):
+        response = self.client.patch(
+            self.member_url(self.member_membership.pk),
+            {
+                "role": Membership.Role.VIEWER,
+                "reason": "Role change",
+                "organization_id": 999,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_unauthenticated_user_cannot_list_members(self):
+        client = APIClient()
+
+        response = client.get(reverse("api:member-list"))
+
+        self.assertEqual(response.status_code, 401)
+
+    def test_admin_can_view_combined_membership_history(self):
+        self.client.patch(
+            self.member_url(self.member_membership.pk),
+            {
+                "role": Membership.Role.PROJECT_MANAGER,
+                "reason": "Role change",
+            },
+            format="json",
+        )
+
+        self.client.patch(
+            reverse(
+                "api:member-status-update",
+                kwargs={"membership_id": self.member_membership.pk},
+            ),
+            {
+                "status": Membership.Status.INACTIVE,
+                "reason": "Status change",
+            },
+            format="json",
+        )
+
+        response = self.client.get(
+            reverse(
+                "api:member-history",
+                kwargs={"membership_id": self.member_membership.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 2)
+
+        self.assertEqual(
+            {entry["type"] for entry in response.data},
+            {"role", "status"},
+        )
+
+    def test_non_admin_cannot_change_member_role(self):
+        client = APIClient()
+        client.force_login(self.member)
+
+        response = client.patch(
+            self.member_url(self.admin_membership.pk),
+            {
+                "role": Membership.Role.VIEWER,
+                "reason": "Unauthorized change",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_non_admin_cannot_change_member_status(self):
+        client = APIClient()
+        client.force_login(self.member)
+
+        response = client.patch(
+            reverse(
+                "api:member-status-update",
+                kwargs={"membership_id": self.admin_membership.pk},
+            ),
+            {
+                "status": Membership.Status.INACTIVE,
+                "reason": "Unauthorized change",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_non_admin_cannot_view_membership_history(self):
+        client = APIClient()
+        client.force_login(self.member)
+
+        response = client.get(
+            reverse(
+                "api:member-history",
+                kwargs={"membership_id": self.member_membership.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_non_admin_cannot_rehire_member(self):
+        leaver_user = User.objects.create_user(
+            username="leaver-user",
+            email="leaver@example.com",
+        )
+
+        leaver_membership = Membership.objects.create(
+            user=leaver_user,
+            organization=self.organization,
+            role=Membership.Role.AUDITOR,
+            status=Membership.Status.LEAVER,
+        )
+
+        client = APIClient()
+        client.force_login(self.member)
+
+        response = client.post(
+            reverse(
+                "api:member-rehire",
+                kwargs={"membership_id": leaver_membership.pk},
+            ),
+            {"reason": "Unauthorized rehire"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_rehire_creates_status_history(self):
+        self.member_membership.status = Membership.Status.LEAVER
+        self.member_membership.save(update_fields=["status"])
+
+        response = self.client.post(
+            reverse(
+                "api:member-rehire",
+                kwargs={"membership_id": self.member_membership.pk},
+            ),
+            {"reason": "Returning to the organization"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        history = MembershipStatusHistory.objects.get(
+            membership=self.member_membership,
+        )
+
+        self.assertEqual(history.old_status, Membership.Status.LEAVER)
+        self.assertEqual(history.new_status, Membership.Status.ACTIVE)
+        self.assertEqual(history.reason, "Rehire: Returning to the organization")
+        self.assertEqual(history.changed_by, self.admin_membership)
+
+    def test_membership_history_is_newest_first(self):
+        self.client.patch(
+            self.member_url(self.member_membership.pk),
+            {
+                "role": Membership.Role.PROJECT_MANAGER,
+                "reason": "First change",
+            },
+            format="json",
+        )
+
+        self.client.patch(
+            reverse(
+                "api:member-status-update",
+                kwargs={"membership_id": self.member_membership.pk},
+            ),
+            {
+                "status": Membership.Status.INACTIVE,
+                "reason": "Second change",
+            },
+            format="json",
+        )
+
+        response = self.client.get(
+            reverse(
+                "api:member-history",
+                kwargs={"membership_id": self.member_membership.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [entry["reason"] for entry in response.data],
+            ["Second change", "First change"],
+        )
+
+    def test_cross_organization_membership_history_returns_404(self):
+        other_organization = Organization.objects.create(
+            name="Foreign History Organization",
+        )
+
+        foreign_user = User.objects.create_user(
+            username="foreign-history-user",
+        )
+
+        foreign_membership = Membership.objects.create(
+            user=foreign_user,
+            organization=other_organization,
+            role=Membership.Role.AUDITOR,
+            status=Membership.Status.ACTIVE,
+        )
+
+        response = self.client.get(
+            reverse(
+                "api:member-history",
+                kwargs={"membership_id": foreign_membership.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
