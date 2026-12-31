@@ -55,6 +55,7 @@ from ai.schemas import (
     TestStepInput,
 )
 from apps.accounts.models import Membership
+from apps.audits.models import Project
 
 
 @dataclass
@@ -80,6 +81,20 @@ def _require_persist_ids(
         )
 
 
+def _validate_membership_in_organization(
+    *, organization_id: int | None, membership_id: int | None, field_name: str
+) -> None:
+    if organization_id is None or membership_id is None:
+        raise ValueError(f"organization_id and {field_name} (Membership ID) are required.")
+    if not Membership.objects.filter(
+        pk=membership_id,
+        organization_id=organization_id,
+    ).exists():
+        raise ValueError(
+            f"{field_name} must be a Membership ID belonging to organization_id, not a User ID."
+        )
+
+
 def validate_requested_by_membership(
     *, organization_id: int | None, requested_by_id: int | None
 ) -> None:
@@ -89,15 +104,28 @@ def validate_requested_by_membership(
     ``accounts.User`` primary key, because attribution must be organization
     specific.
     """
-    if organization_id is None or requested_by_id is None:
-        raise ValueError("organization_id and requested_by_id (Membership ID) are required.")
-    if not Membership.objects.filter(
-        pk=requested_by_id,
+    _validate_membership_in_organization(
         organization_id=organization_id,
-    ).exists():
-        raise ValueError(
-            "requested_by_id must be a Membership ID belonging to organization_id, not a User ID."
-        )
+        membership_id=requested_by_id,
+        field_name="requested_by_id",
+    )
+
+
+def _validate_project_id(*, organization_id: int, project_id: int | None) -> None:
+    if project_id is None:
+        return
+    if not Project.objects.filter(pk=project_id, organization_id=organization_id).exists():
+        raise ValueError("project_id must be a Project ID belonging to organization_id.")
+
+
+def _validate_suggestion_actor(
+    *, suggestion: AISuggestion, membership_id: int | None, field_name: str
+) -> None:
+    _validate_membership_in_organization(
+        organization_id=suggestion.run.organization_id,
+        membership_id=membership_id,
+        field_name=field_name,
+    )
 
 
 def _begin_run(
@@ -117,6 +145,8 @@ def _begin_run(
         organization_id=organization_id,
         requested_by_id=requested_by_id,
     )
+    assert organization_id is not None
+    _validate_project_id(organization_id=organization_id, project_id=project_id)
     return AIRun.objects.create(
         organization_id=organization_id,
         project_id=project_id,
@@ -496,7 +526,14 @@ def edit_suggestion(
     *,
     edited_by_id: int,
 ) -> AISuggestion:
-    record = AISuggestion.objects.get(pk=suggestion) if isinstance(suggestion, int) else suggestion
+    record = (
+        AISuggestion.objects.select_related("run").get(pk=suggestion)
+        if isinstance(suggestion, int)
+        else suggestion
+    )
+    _validate_suggestion_actor(
+        suggestion=record, membership_id=edited_by_id, field_name="edited_by_id"
+    )
     if record.state != SuggestionState.PROPOSED:
         raise ValueError("Only proposed suggestions can be edited.")
     record.edited_payload = payload
@@ -512,7 +549,14 @@ def decide_suggestion(
     state: SuggestionState | str,
     decided_by_id: int,
 ) -> AISuggestion:
-    record = AISuggestion.objects.get(pk=suggestion) if isinstance(suggestion, int) else suggestion
+    record = (
+        AISuggestion.objects.select_related("run").get(pk=suggestion)
+        if isinstance(suggestion, int)
+        else suggestion
+    )
+    _validate_suggestion_actor(
+        suggestion=record, membership_id=decided_by_id, field_name="decided_by_id"
+    )
     new_state = SuggestionState(state)
     if new_state == SuggestionState.PROPOSED:
         raise ValueError("A suggestion can only be accepted or rejected.")

@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from ai.enums import AIFeature, AIRunStatus, SuggestionState
 from apps.accounts.models import Membership, Organization
+from apps.audits.models import Project
 
 
 class AIRun(models.Model):
@@ -10,9 +11,10 @@ class AIRun(models.Model):
 
     Organization and actor columns are foreign keys. ``requested_by`` points
     to the requester's Membership (not User) so attribution is scoped to one
-    organization. The project column holds an integer id until the audits app
-    defines its model. Every read must still be scoped by the caller to the
-    active organization and assignment.
+    organization. ``project`` is an optional link to the audit project the run
+    belongs to and must match the run organization when provided. Every read
+    must still be scoped by the caller to the active organization and
+    assignment.
     """
 
     organization = models.ForeignKey(
@@ -20,7 +22,13 @@ class AIRun(models.Model):
         on_delete=models.PROTECT,
         related_name="ai_runs",
     )
-    project_id = models.BigIntegerField(null=True, blank=True, db_index=True)
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="ai_runs",
+    )
     feature = models.CharField(max_length=40, choices=AIFeature.choices)
     requested_by = models.ForeignKey(
         Membership,
@@ -42,7 +50,7 @@ class AIRun(models.Model):
         ordering = ["-created_at", "-id"]
         indexes = [
             models.Index(fields=["organization", "feature"]),
-            models.Index(fields=["organization", "project_id"]),
+            models.Index(fields=["organization", "project"]),
         ]
 
     def __str__(self) -> str:

@@ -4,6 +4,7 @@ from typing import Any
 from django.contrib.auth import get_user_model
 
 from apps.accounts.models import Membership, Organization
+from apps.audits.models import Project, ProjectType
 
 KEYWORDS = (
     "duplicate",
@@ -109,4 +110,25 @@ def make_membership(
         user=user,
         organization=organization,
         role=role,
+    )
+
+
+def make_project(
+    organization: Organization,
+    *,
+    name: str = "AI Test Project",
+    created_by: Membership | None = None,
+) -> Project:
+    project_type = ProjectType.objects.create(
+        organization=organization,
+        name=f"{name} Type",
+        labels={},
+        rating_scales={},
+        testing_rounds=[],
+    )
+    return Project.objects.create(
+        organization=organization,
+        project_type=project_type,
+        name=name,
+        created_by=created_by,
     )

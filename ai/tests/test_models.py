@@ -6,22 +6,25 @@ from ai.enums import AIFeature, AIRunStatus, SuggestionKind, SuggestionState
 from ai.models import AIRun, AISuggestion
 from ai.prompts import prompt_version
 from ai.services import decide_suggestion, draft_test_steps, edit_suggestion
-from ai.tests.helpers import FakeAIClient, make_membership, make_organization
+from ai.tests.helpers import FakeAIClient, make_membership, make_organization, make_project
 
 
 @pytest.mark.django_db
 def test_airun_and_suggestion_defaults_and_str():
     organization = make_organization()
     requester = make_membership(organization)
+    project = make_project(organization, created_by=requester)
     run = AIRun.objects.create(
         organization=organization,
-        project_id=2,
+        project=project,
         feature=AIFeature.TEST_STEP_DRAFTER,
         requested_by=requester,
     )
     assert run.status == AIRunStatus.QUEUED
     assert run.model == ""
     assert run.organization == organization
+    assert run.project == project
+    assert run.project_id == project.pk
     assert run.requested_by == requester
     assert AIRun.objects.count() == 1
     assert str(run).startswith("test_step_drafter #")
@@ -96,6 +99,7 @@ def test_edit_suggestion_keeps_original_and_records_editor():
 def test_service_persists_successful_run_and_suggestion():
     organization = make_organization()
     requester = make_membership(organization)
+    project = make_project(organization, created_by=requester)
     response = {
         "steps": ["Select payments and compare the approval date with the paid date."],
         "attributes": [
@@ -116,13 +120,14 @@ def test_service_persists_successful_run_and_suggestion():
         client=client,
         organization_id=organization.pk,
         requested_by_id=requester.pk,
-        project_id=5,
+        project_id=project.pk,
     )
     run = AIRun.objects.get()
     assert run.status == AIRunStatus.SUCCEEDED
     assert run.organization_id == organization.pk
     assert run.organization == organization
-    assert run.project_id == 5
+    assert run.project_id == project.pk
+    assert run.project == project
     assert run.requested_by_id == requester.pk
     assert run.requested_by == requester
     assert run.model == "fake-groq-model"
@@ -182,3 +187,50 @@ def test_service_rejects_user_id_as_requested_by():
             requested_by_id=unrelated_user.pk,
         )
     assert AIRun.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_service_rejects_project_from_other_organization():
+    organization = make_organization()
+    requester = make_membership(organization)
+    other_organization = make_organization("Other AI Test Organization")
+    other_project = make_project(other_organization)
+
+    with pytest.raises(
+        ValueError, match="project_id must be a Project ID belonging to organization_id"
+    ):
+        draft_test_steps(
+            {"control": {"title": "Three-way match"}},
+            client=FakeAIClient([]),
+            organization_id=organization.pk,
+            requested_by_id=requester.pk,
+            project_id=other_project.pk,
+        )
+    assert AIRun.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_edit_and_decide_suggestion_reject_cross_org_membership():
+    organization = make_organization()
+    requester = make_membership(organization)
+    other_organization = make_organization("Other AI Test Organization")
+    outsider = make_membership(other_organization)
+    run = AIRun.objects.create(
+        organization=organization,
+        feature=AIFeature.ISSUE_WRITER,
+        requested_by=requester,
+    )
+    suggestion = AISuggestion.objects.create(
+        run=run, kind=SuggestionKind.ISSUE_DRAFT, payload={"title": "AI title"}
+    )
+
+    with pytest.raises(ValueError, match="belonging to organization_id"):
+        edit_suggestion(suggestion, {"title": "Nope"}, edited_by_id=outsider.pk)
+    with pytest.raises(ValueError, match="belonging to organization_id"):
+        decide_suggestion(suggestion, state="accepted", decided_by_id=outsider.pk)
+
+    suggestion.refresh_from_db()
+    assert suggestion.edited_by_id is None
+    assert suggestion.edited_payload is None
+    assert suggestion.decided_by_id is None
+    assert suggestion.state == SuggestionState.PROPOSED

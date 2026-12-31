@@ -12,6 +12,7 @@ from ai.tests.helpers import (
     FakeAIClient,
     make_membership,
     make_organization,
+    make_project,
 )
 
 
@@ -25,6 +26,7 @@ def test_enqueue_ai_feature_sends_plain_data_and_membership_id(monkeypatch):
 
     organization = make_organization()
     requester = make_membership(organization)
+    project = make_project(organization, created_by=requester)
     monkeypatch.setattr("ai.tasks.async_task", fake_async_task)
     data = RiskControlInput.model_validate({"objectives": [{"title": "Payments valid"}]})
     task_id = enqueue_ai_feature(
@@ -32,7 +34,7 @@ def test_enqueue_ai_feature_sends_plain_data_and_membership_id(monkeypatch):
         data,
         organization_id=organization.pk,
         requested_by_membership_id=requester.pk,
-        project_id=3,
+        project_id=project.pk,
     )
     assert task_id == "task-id"
     assert len(calls) == 1
@@ -47,7 +49,7 @@ def test_enqueue_ai_feature_sends_plain_data_and_membership_id(monkeypatch):
     assert kwargs == {
         "organization_id": organization.pk,
         "requested_by_membership_id": requester.pk,
-        "project_id": 3,
+        "project_id": project.pk,
         "task_name": "ai.risk_control_drafter",
     }
 
@@ -89,6 +91,7 @@ def test_enqueue_ai_feature_rejects_user_id_instead_of_membership_id(monkeypatch
 def test_run_ai_feature_persists_run_and_suggestions():
     organization = make_organization()
     requester = make_membership(organization)
+    project = make_project(organization, created_by=requester)
     client = FakeAIClient(
         [
             {
@@ -110,13 +113,14 @@ def test_run_ai_feature_persists_run_and_suggestions():
         {"objectives": [{"title": "Payments valid"}]},
         organization_id=organization.pk,
         requested_by_membership_id=requester.pk,
-        project_id=3,
+        project_id=project.pk,
         client=client,
     )
     run = AIRun.objects.get(pk=summary["run_id"])
     assert run.organization_id == organization.pk
     assert run.organization == organization
-    assert run.project_id == 3
+    assert run.project_id == project.pk
+    assert run.project == project
     assert run.requested_by_id == requester.pk
     assert run.requested_by == requester
     assert run.status == AIRunStatus.SUCCEEDED
