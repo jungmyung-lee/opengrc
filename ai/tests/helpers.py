@@ -1,6 +1,11 @@
 import json
 from typing import Any
 
+from django.contrib.auth import get_user_model
+
+from apps.accounts.models import Membership, Organization
+from apps.audits.models import Project, ProjectType
+
 KEYWORDS = (
     "duplicate",
     "payment",
@@ -83,3 +88,47 @@ class KeywordEmbedder:
     def _vector(self, text: str) -> list[float]:
         lower = text.lower()
         return [1.0 if keyword in lower else 0.0 for keyword in KEYWORDS]
+
+
+def make_organization(name: str = "AI Test Organization") -> Organization:
+    return Organization.objects.create(name=name)
+
+
+def make_membership(
+    organization: Organization,
+    *,
+    username: str | None = None,
+    role: str = Membership.Role.AUDITOR,
+) -> Membership:
+    if username is None:
+        username = f"ai-member-{Membership.objects.count() + 1}"
+    user = get_user_model().objects.create_user(
+        username=username,
+        password="test-password-123",
+    )
+    return Membership.objects.create(
+        user=user,
+        organization=organization,
+        role=role,
+    )
+
+
+def make_project(
+    organization: Organization,
+    *,
+    name: str = "AI Test Project",
+    created_by: Membership | None = None,
+) -> Project:
+    project_type = ProjectType.objects.create(
+        organization=organization,
+        name=f"{name} Type",
+        labels={},
+        rating_scales={},
+        testing_rounds=[],
+    )
+    return Project.objects.create(
+        organization=organization,
+        project_type=project_type,
+        name=name,
+        created_by=created_by,
+    )

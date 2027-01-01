@@ -110,14 +110,32 @@ Person fields (`entered_by`, `approved_by`) hold an `employee_id`, so the same-p
 | Same-person entry and approval | payments | entered_by equals approved_by |
 | Paid before approved | payments | paid_date earlier than approved_date, or paid_date present while approved_date is blank (our choice) |
 | Split purchases | payments | same vendor and same entered_by within N days, each amount below a limit, total above it (limit and N are parameters) |
-| Leavers with active access | hr_employees, system_access | employment_status is terminated and access is active, or last login after termination_date |
+| Leavers with active access | hr_employees, system_access | employment_status is leaver and access is active, or last login after termination_date |
 
 Flagged records store the row number and record key. Checks are pure Python functions, unit-tested against the seed answer keys. Answer keys are read only by the scorer.
+
+### Our choices for the first version (Data, 2026-12-31; open to challenge)
+
+The brief and the mentor leave these open. The code in `apps/data_checks/` follows them, and each one is a constant or a parameter that is cheap to change.
+
+| Topic | Choice |
+|---|---|
+| Limits | 5 MB per file, at most 50,000 data rows. Larger files are rejected before parsing. |
+| Encoding and format | UTF-8 (a BOM is fine), comma separated, quotes allowed, CRLF or LF. Row numbers follow a spreadsheet: the header is row 1 and blank lines still count. A header-only or empty file is rejected. |
+| Dates and amounts | Dates are strict `YYYY-MM-DD`. Amounts are plain decimals (`1250.00`, no thousands separators, at most 6 decimals); zero and negative amounts are valid numbers. |
+| Choice columns | `vendors.status`: `active` or `inactive`. `hr_employees.employment_status`: `active`, `inactive` or `leaver` (the same words as the membership statuses; `inactive` is for example on leave). `system_access.access_status`: `active` or `disabled`. Letter case is ignored. |
+| Blank values | Only the five columns named in D7 may be blank. Any other blank is an invalid value. |
+| Duplicate ids inside a file | Accepted, because they are not a schema problem (duplicate payments are what check 1 looks for). |
+| Id matching | Vendor, employee and invoice ids are trimmed and compared ignoring letter case. |
+| Where a flag points | At a row of the check's main file: payments for checks 1 to 5, system access for check 6. Check 1 flags every row of a duplicate group. |
+| Split purchases | Defaults: limit 10,000 and N = 7 days. Only payments with `0 < amount < limit` count. Two or more such payments to one vendor entered by one person flag when their entry dates are at most N days apart (last minus first) and their total is above the limit. A total equal to the limit is not flagged. |
+| Leavers | An employee is a leaver when `employment_status` is `leaver` or a termination date is given; `inactive` is not a leaver. An account is flagged when its employee is a leaver and the account is `active`, or when its last login is after the termination date. If an employee appears twice in the HR file, the last row wins. Accounts of unknown employees are not flagged here. |
+| Demo data | `apps/data_checks/demo_data.py` generates the four files with Python's `random.Random` and a fixed 2026 period (no clock, no extra packages). Each organization gets 5 duplicate pairs, 4 unknown-vendor payments, 4 same-person payments, 4 paid-before-approved payments, 3 split clusters of 3 payments and 6 leaver accounts, and the answer key lists exactly these rows (`ai/eval/answer_keys/data_checks.json`). The `seed_demo` command that loads them comes in a later PR. |
 
 ## 4. Consequences and open implementation items
 
 - New models: ProjectAssignment, DataUpload, DataCheckRun, FlaggedRecord, Sample (with source and seed), Evidence (with machine-readability flag). Organization and Membership (with status and role history) are already implemented.
 - Contract names to freeze in `docs/architecture.md`: `request.organization`, `request.membership`, `can(request, action, resource=None)`, role values, 404 for cross-org and unassigned.
 - Required tests (markers): `isolation` (cross-org, unassigned, superuser without membership), `roles` (matrix above), `seed` (`--seed 42` is deterministic).
-- Still to decide: CSV size limit, the split-purchase default limit and N (parameters with defaults matched to the seed), and whether `pypdf` is the PDF text extractor.
+- Still to decide: whether `pypdf` is the PDF text extractor. The CSV size limit and the split-purchase defaults are set in the table above.
 - Project types, the Risk-Control link and sign-off design are covered in `docs/architecture.md` and are still proposals until Backend confirms them.
