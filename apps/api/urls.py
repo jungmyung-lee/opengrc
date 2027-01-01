@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.api import views
+from apps.api import audit_views, views
 
 app_name = "api"
 
@@ -69,5 +69,103 @@ urlpatterns = [
         "members/<int:membership_id>/history/",
         views.member_history,
         name="member-history",
+    ),
+    # Objectives
+    path(
+        "projects/<int:project_id>/objectives/",
+        audit_views.objective_list_create,
+        name="objective-list",
+    ),
+    path(
+        "projects/<int:project_id>/objectives/<int:objective_id>/",
+        audit_views.objective_detail,
+        name="objective-detail",
+    ),
+    # Risks
+    path(
+        "projects/<int:project_id>/risks/",
+        audit_views.risk_list_create,
+        name="risk-list",
+    ),
+    path(
+        "projects/<int:project_id>/risks/<int:risk_id>/",
+        audit_views.risk_detail,
+        name="risk-detail",
+    ),
+    # Controls
+    path(
+        "projects/<int:project_id>/controls/",
+        audit_views.control_list_create,
+        name="control-list",
+    ),
+    path(
+        "projects/<int:project_id>/controls/<int:control_id>/",
+        audit_views.control_detail,
+        name="control-detail",
+    ),
+    # Risk-Control Links
+    path(
+        "projects/<int:project_id>/risk-controls/",
+        audit_views.risk_control_list_create,
+        name="risk-control-list",
+    ),
+    path(
+        "projects/<int:project_id>/risk-controls/<int:link_id>/",
+        audit_views.risk_control_delete,
+        name="risk-control-delete",
+    ),
+    # Control Tests
+    path(
+        "projects/<int:project_id>/control-tests/",
+        audit_views.control_test_list_create,
+        name="control-test-list",
+    ),
+    path(
+        "projects/<int:project_id>/control-tests/<int:control_test_id>/",
+        audit_views.control_test_detail,
+        name="control-test-detail",
+    ),
+    path(
+        "projects/<int:project_id>/control-tests/<int:control_test_id>/start/",
+        audit_views.control_test_start,
+        name="control-test-start",
+    ),
+    path(
+        "projects/<int:project_id>/control-tests/<int:control_test_id>/submit/",
+        audit_views.control_test_submit,
+        name="control-test-submit",
+    ),
+    # Test Sign-offs
+    path(
+        "projects/<int:project_id>/control-tests/<int:control_test_id>/signoffs/",
+        audit_views.test_signoff_list_create,
+        name="test-signoff-list",
+    ),
+    # Samples
+    path(
+        "projects/<int:project_id>/control-tests/<int:control_test_id>/samples/",
+        audit_views.sample_list_create,
+        name="sample-list",
+    ),
+    path(
+        "projects/<int:project_id>/samples/<int:sample_id>/",
+        audit_views.sample_detail,
+        name="sample-detail",
+    ),
+    # Evidence
+    path(
+        "projects/<int:project_id>/samples/<int:sample_id>/evidence/",
+        audit_views.evidence_list_create,
+        name="evidence-list",
+    ),
+    path(
+        "projects/<int:project_id>/evidence/<int:evidence_id>/",
+        audit_views.evidence_detail,
+        name="evidence-detail",
+    ),
+    path(
+        "projects/<int:project_id>/evidence/<int:evidence_id>/download/",
+        audit_views.evidence_download,
+        name="evidence-download",
     ),
 ]

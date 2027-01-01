@@ -22,6 +22,7 @@ djangorestframework
 django-simple-history
 python-docx
 openpyxl
+pypdf
 
 # --- Demo data (the seed_demo command is a deliverable, so Faker is a runtime dependency) ---
 Faker
