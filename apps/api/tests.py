@@ -1448,9 +1448,7 @@ class MembershipAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
 
         member_data = next(
-            item
-            for item in response.data
-            if item["id"] == self.member_membership.pk
+            item for item in response.data if item["id"] == self.member_membership.pk
         )
 
         self.assertEqual(member_data["user_id"], self.member.pk)
@@ -1843,9 +1841,7 @@ class MembershipAPITests(TestCase):
         self.assertEqual(response.status_code, 200)
 
         member_data = next(
-            item
-            for item in response.data
-            if item["id"] == self.member_membership.pk
+            item for item in response.data if item["id"] == self.member_membership.pk
         )
 
         self.assertEqual(member_data["name"], "Harshal Nerkar")
