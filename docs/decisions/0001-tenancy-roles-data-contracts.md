@@ -126,6 +126,7 @@ The brief and the mentor leave these open. The code in `apps/data_checks/` follo
 | Choice columns | `vendors.status`: `active` or `inactive`. `hr_employees.employment_status`: `active`, `inactive` or `leaver` (the same words as the membership statuses; `inactive` is for example on leave). `system_access.access_status`: `active` or `disabled`. Letter case is ignored. |
 | Blank values | Only the five columns named in D7 may be blank. Any other blank is an invalid value. |
 | Duplicate ids inside a file | Accepted, because they are not a schema problem (duplicate payments are what check 1 looks for). |
+| Which upload is used | The newest accepted upload of each file type in the project. |
 | Id matching | Vendor, employee and invoice ids are trimmed and compared ignoring letter case. |
 | Where a flag points | At a row of the check's main file: payments for checks 1 to 5, system access for check 6. Check 1 flags every row of a duplicate group. |
 | Split purchases | Defaults: limit 10,000 and N = 7 days. Only payments with `0 < amount < limit` count. Two or more such payments to one vendor entered by one person flag when their entry dates are at most N days apart (last minus first) and their total is above the limit. A total equal to the limit is not flagged. |

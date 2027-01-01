@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 
 from apps.api import views
 
@@ -45,4 +45,5 @@ urlpatterns = [
         views.project_assignment_revoke,
         name="project-assignment-revoke",
     ),
+    path("projects/<int:project_id>/data/", include("apps.data_checks.api_urls")),
 ]
