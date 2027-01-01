@@ -1,0 +1,12 @@
+{
+  "feature": "action_checker",
+  "cases": [
+    {"id": "ac-01", "addresses_issue": true},
+    {"id": "ac-02", "addresses_issue": false},
+    {"id": "ac-03", "addresses_issue": true},
+    {"id": "ac-04", "addresses_issue": false},
+    {"id": "ac-05", "addresses_issue": true},
+    {"id": "ac-06", "addresses_issue": false},
+    {"id": "ac-07", "addresses_issue": true}
+  ]
+}

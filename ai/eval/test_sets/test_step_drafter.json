@@ -1,0 +1,35 @@
+{
+  "feature": "test_step_drafter",
+  "cases": [
+    {
+      "id": "ts-01",
+      "input": {
+        "control": {
+          "reference": "C-04",
+          "title": "Three-way match before payment",
+          "description": "Accounts payable matches the purchase order, receiving report and vendor invoice before releasing payment. Performed for every payment run.",
+          "control_type": "Preventive",
+          "frequency": "Every payment run"
+        },
+        "risk_title": "Duplicate or unauthorized payments",
+        "risk_description": "Payments may be released for invalid or duplicate invoices.",
+        "labels": {"control": "Control", "risk": "Risk"}
+      }
+    },
+    {
+      "id": "ts-02",
+      "input": {
+        "control": {
+          "reference": "C-09",
+          "title": "Quarterly user access review",
+          "description": "System owners review active access every quarter and request removal of leaver accounts within one business day.",
+          "control_type": "Detective",
+          "frequency": "Quarterly"
+        },
+        "risk_title": "Leavers retain access",
+        "risk_description": "Former employees keep system access after termination.",
+        "labels": {"control": "Control", "risk": "Risk"}
+      }
+    }
+  ]
+}

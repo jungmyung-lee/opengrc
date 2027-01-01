@@ -1,0 +1,32 @@
+{
+  "feature": "risk_control_drafter",
+  "cases": [
+    {
+      "id": "rc-01",
+      "input": {
+        "project_name": "Kestrel Supply Co. Procure-to-Pay Audit",
+        "objectives": [
+          {
+            "title": "Payments are made only to approved vendors for valid obligations",
+            "description": "Ensure every payment is supported by an approved invoice and purchase order and is sent once."
+          },
+          {
+            "title": "Access to financial systems is limited to active employees",
+            "description": "Ensure only current employees with a business need can enter and approve payments."
+          }
+        ],
+        "labels": {
+          "objective": "Objective",
+          "risk": "Risk",
+          "control": "Control",
+          "issue": "Issue",
+          "action": "Action"
+        },
+        "rating_scales": {
+          "inherent_risk": ["Low", "Medium", "High"],
+          "residual_risk": ["Low", "Medium", "High"]
+        }
+      }
+    }
+  ]
+}

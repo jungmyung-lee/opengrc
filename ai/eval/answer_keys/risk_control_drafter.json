@@ -1,0 +1,26 @@
+{
+  "feature": "risk_control_drafter",
+  "cases": [
+    {
+      "id": "rc-01",
+      "key_risks": [
+        {
+          "title": "Duplicate payments",
+          "required_any": [["duplicate", "payment"], ["duplicate", "invoice"], ["paid", "twice"]]
+        },
+        {
+          "title": "Payments to unknown or unapproved vendors",
+          "required_any": [["unauthorized", "vendor"], ["unapproved", "vendor"], ["unknown", "vendor"], ["fictitious", "vendor"]]
+        },
+        {
+          "title": "Segregation of duties in payment approval",
+          "required_any": [["segregation", "duties"], ["same", "person", "approval"], ["entered", "approved", "same"], ["entry", "approval", "same"]]
+        },
+        {
+          "title": "Leavers retain system access",
+          "required_any": [["leaver", "access"], ["terminated", "access"], ["inactive", "accessed"], ["former", "employee", "access"]]
+        }
+      ]
+    }
+  ]
+}

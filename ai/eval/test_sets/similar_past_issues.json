@@ -1,0 +1,77 @@
+{
+  "feature": "similar_past_issues",
+  "past_issues": [
+    {
+      "issue_id": 101,
+      "title": "Duplicate vendor payments released",
+      "description": "The same invoice was paid twice because accounts payable did not check for duplicate vendor invoice references before releasing payment."
+    },
+    {
+      "issue_id": 102,
+      "title": "Terminated employees kept active system access",
+      "description": "Leaver accounts remained active for weeks after termination because HR did not notify IT and no access review caught them."
+    },
+    {
+      "issue_id": 103,
+      "title": "Payments made to unapproved vendors",
+      "description": "Vendors missing from the approved master list received payments because vendor master validation was not enforced."
+    },
+    {
+      "issue_id": 104,
+      "title": "One user could enter and approve the same payment",
+      "description": "Segregation of duties was not enforced in the payment system, so an accounts payable clerk approved a payment they had entered."
+    },
+    {
+      "issue_id": 105,
+      "title": "Payments released before approval",
+      "description": "Funds left the bank before the payment approval was recorded, and the payment file showed paid dates earlier than approval dates."
+    },
+    {
+      "issue_id": 106,
+      "title": "Quarterly access review not completed",
+      "description": "System owners did not perform the required quarterly user access review and no sign-off evidence existed."
+    },
+    {
+      "issue_id": 107,
+      "title": "Purchase orders split to avoid approval limits",
+      "description": "A requester split a purchase into several smaller orders to stay below the approval threshold."
+    }
+  ],
+  "queries": [
+    {
+      "id": "sq-01",
+      "query": "The same vendor invoice was paid more than once during the payment run.",
+      "expected_issue_id": 101
+    },
+    {
+      "id": "sq-02",
+      "query": "Former employees still had active accounts after their last working day.",
+      "expected_issue_id": 102
+    },
+    {
+      "id": "sq-03",
+      "query": "Payment was sent to a supplier that is not in the master vendor list.",
+      "expected_issue_id": 103
+    },
+    {
+      "id": "sq-04",
+      "query": "The person who entered the payment also approved it in the system.",
+      "expected_issue_id": 104
+    },
+    {
+      "id": "sq-05",
+      "query": "Payment date was earlier than the recorded approval date.",
+      "expected_issue_id": 105
+    },
+    {
+      "id": "sq-06",
+      "query": "The quarterly user access review was not performed or signed off.",
+      "expected_issue_id": 106
+    },
+    {
+      "id": "sq-07",
+      "query": "A purchase was divided into smaller orders to stay below the approval limit.",
+      "expected_issue_id": 107
+    }
+  ]
+}

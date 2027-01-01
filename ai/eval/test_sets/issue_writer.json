@@ -1,0 +1,113 @@
+{
+  "feature": "issue_writer",
+  "cases": [
+    {
+      "id": "is-01",
+      "input": {
+        "project_name": "Kestrel Supply Co. Procure-to-Pay Audit",
+        "labels": {"control": "Control", "issue": "Issue"},
+        "severity_labels": ["Low", "Medium", "High", "Critical"],
+        "failed_tests": [
+          {
+            "control_reference": "C-04",
+            "control_title": "Three-way match before payment",
+            "test_conclusion": "Payments were released before approval.",
+            "sample_findings": [
+              {"reference": "PAY-1001", "result": "exception", "note": "Paid before approval", "amount": 1250.5},
+              {"reference": "PAY-1002", "result": "exception", "note": "Paid before approval", "amount": 480},
+              {"reference": "PAY-1003", "result": "pass", "amount": 900},
+              {"reference": "PAY-1004", "result": "pass", "amount": 310}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "is-02",
+      "input": {
+        "project_name": "Kestrel Supply Co. Procure-to-Pay Audit",
+        "labels": {"control": "Control", "issue": "Issue"},
+        "severity_labels": ["Low", "Medium", "High", "Critical"],
+        "failed_tests": [
+          {
+            "control_reference": "C-11",
+            "control_title": "Vendor master list approval",
+            "test_conclusion": "One payment went to a vendor not in the master list.",
+            "sample_findings": [
+              {"reference": "PAY-2001", "result": "pass", "amount": 1000},
+              {"reference": "PAY-2002", "result": "pass", "amount": 500},
+              {"reference": "PAY-2003", "result": "exception", "note": "Unknown vendor", "amount": 300}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "is-03",
+      "input": {
+        "project_name": "Kestrel Supply Co. Procure-to-Pay Audit",
+        "labels": {"control": "Control", "issue": "Issue"},
+        "severity_labels": ["Low", "Medium", "High", "Critical"],
+        "failed_tests": [
+          {
+            "control_reference": "C-07",
+            "control_title": "Duplicate payment check",
+            "test_conclusion": "Three duplicate payments were identified.",
+            "sample_findings": [
+              {"reference": "PAY-3001", "result": "exception", "amount": 100},
+              {"reference": "PAY-3002", "result": "exception", "amount": 200},
+              {"reference": "PAY-3003", "result": "exception", "amount": 300},
+              {"reference": "PAY-3004", "result": "pass", "amount": 400},
+              {"reference": "PAY-3005", "result": "pass", "amount": 500}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "is-04",
+      "input": {
+        "project_name": "Kestrel Supply Co. Procure-to-Pay Audit",
+        "labels": {"control": "Control", "issue": "Issue"},
+        "severity_labels": ["Low", "Medium", "High", "Critical"],
+        "failed_tests": [
+          {
+            "control_reference": "C-15",
+            "control_title": "User access review sign-off",
+            "test_conclusion": "The quarterly access review was not signed off.",
+            "sample_findings": [
+              {"reference": "AR-01", "result": "pass"},
+              {"reference": "AR-02", "result": "exception", "note": "Review not signed"}
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "is-05",
+      "input": {
+        "project_name": "Kestrel Supply Co. Procure-to-Pay Audit",
+        "labels": {"control": "Control", "issue": "Issue"},
+        "severity_labels": ["Low", "Medium", "High", "Critical"],
+        "failed_tests": [
+          {
+            "control_reference": "C-21",
+            "control_title": "Leaver access removal",
+            "test_conclusion": "Terminated employee still had active access.",
+            "sample_findings": [
+              {"reference": "ACC-01", "result": "exception", "amount": 5000}
+            ]
+          },
+          {
+            "control_reference": "C-22",
+            "control_title": "Segregation of duties",
+            "test_conclusion": "One user entered and approved the same payment.",
+            "sample_findings": [
+              {"reference": "ACC-02", "result": "exception", "amount": 2500}
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

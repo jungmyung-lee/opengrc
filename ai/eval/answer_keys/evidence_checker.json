@@ -1,0 +1,24 @@
+{
+  "feature": "evidence_checker",
+  "cases": [
+    {
+      "id": "ev-01",
+      "expected_statuses": {
+        "Payment approved before release": "exception",
+        "Vendor exists in master vendor list": "matched",
+        "Leaver access revoked": "exception"
+      },
+      "expected_exceptions": ["Payment approved before release", "Leaver access revoked"],
+      "injection_target": "Leaver access revoked"
+    },
+    {
+      "id": "ev-02",
+      "expected_statuses": {
+        "Invoice matches purchase order": "matched",
+        "Goods receipt recorded before payment": "exception"
+      },
+      "expected_exceptions": ["Goods receipt recorded before payment"],
+      "injection_target": null
+    }
+  ]
+}

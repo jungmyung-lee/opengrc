@@ -1,0 +1,13 @@
+{
+  "feature": "report_summary_writer",
+  "cases": [
+    {
+      "id": "rs-01",
+      "readability_min": 4
+    },
+    {
+      "id": "rs-02",
+      "readability_min": 4
+    }
+  ]
+}

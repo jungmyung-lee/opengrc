@@ -1,0 +1,43 @@
+{
+  "feature": "report_summary_writer",
+  "cases": [
+    {
+      "id": "rs-01",
+      "input": {
+        "project_name": "Kestrel Supply Co. Procure-to-Pay Audit",
+        "audience": "audit committee",
+        "facts": {
+          "objectives": 2,
+          "risks": 4,
+          "controls": 5,
+          "tests_completed": 3,
+          "samples_tested": 25,
+          "exceptions": 4,
+          "issues": 2,
+          "open_actions": 2,
+          "closed_actions": 1
+        },
+        "allowed_references": ["C-04", "C-09", "I-01", "I-02"]
+      }
+    },
+    {
+      "id": "rs-02",
+      "input": {
+        "project_name": "Kestrel Supply Co. User Access Review",
+        "audience": "audit committee",
+        "facts": {
+          "objectives": 1,
+          "risks": 2,
+          "controls": 2,
+          "tests_completed": 2,
+          "samples_tested": 10,
+          "exceptions": 1,
+          "issues": 1,
+          "open_actions": 1,
+          "closed_actions": 0
+        },
+        "allowed_references": ["C-15", "I-03"]
+      }
+    }
+  ]
+}
