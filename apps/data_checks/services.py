@@ -355,7 +355,7 @@ def list_runs(*, actor_membership, project_id: int, check: str | None = None):
     project, _ = _project_for(actor_membership, project_id, "view_projects")
     runs = project.data_check_runs.select_related("started_by__user")
     if check:
-        runs = runs.filter(check_type=check)
+        runs = runs.filter(check_type=_check_from_name(check).value)
     return list(runs.prefetch_related("run_inputs__upload"))
 
 

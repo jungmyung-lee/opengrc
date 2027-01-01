@@ -35,6 +35,7 @@ urlpatterns = [
         views.project_detail,
         name="project-detail",
     ),
+    path("projects/<int:project_id>/data/", include("apps.data_checks.api_urls")),
     path(
         "projects/<int:project_id>/assignments/",
         views.project_assignment_list_create,
@@ -45,5 +46,4 @@ urlpatterns = [
         views.project_assignment_revoke,
         name="project-assignment-revoke",
     ),
-    path("projects/<int:project_id>/data/", include("apps.data_checks.api_urls")),
 ]

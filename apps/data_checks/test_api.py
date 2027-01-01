@@ -499,6 +499,16 @@ def test_a_rejected_upload_does_not_replace_the_accepted_one(world):
     assert body["flagged_count"] == 10
 
 
+def test_an_unknown_check_filter_is_a_400_not_an_empty_list(world):
+    client = client_for(world.m.viewer)
+
+    response = client.get(data_url(world.a1, "runs/?check=not_a_check"))
+
+    assert response.status_code == 400
+    assert "check" in response.json()
+    assert client.get(data_url(world.a1, "runs/?check=")).status_code == 200
+
+
 def test_runs_can_be_listed_and_filtered_by_check(world):
     client = client_for(world.m.viewer)
     upload_all(client_for(world.m.auditor), world.a1)

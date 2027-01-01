@@ -35,6 +35,18 @@ def _raise_validation(error: DjangoValidationError):
     raise DRFValidationError(detail) from error
 
 
+def _list_runs(request, project_id: int) -> Response:
+    try:
+        runs = services.list_runs(
+            actor_membership=request.membership,
+            project_id=project_id,
+            check=request.query_params.get("check"),
+        )
+    except DjangoValidationError as error:
+        _raise_validation(error)
+    return Response(DataCheckRunSerializer(runs, many=True).data)
+
+
 def _page_params(request) -> tuple[int, int]:
     values = {}
     for name, default, maximum in (
@@ -145,12 +157,7 @@ def check_list(request, project_id):
 def run_list_create(request, project_id):
     """List runs (``?check=`` filters), or run a check: JSON ``{"check": "...", "params": {}}``."""
     if request.method == "GET":
-        runs = services.list_runs(
-            actor_membership=request.membership,
-            project_id=project_id,
-            check=request.query_params.get("check"),
-        )
-        return Response(DataCheckRunSerializer(runs, many=True).data)
+        return _list_runs(request, project_id)
 
     check = request.data.get("check")
     if not isinstance(check, str) or not check.strip():

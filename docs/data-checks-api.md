@@ -25,7 +25,7 @@ All paths are relative to `/api/projects/<project_id>/data/` and need the sessio
 | `GET uploads/<id>/` | One upload. |
 | `GET checks/` | The six checks: label, description, files needed, default parameters, `ready`, `missing_datasets`, `last_run_id`. |
 | `POST runs/` | JSON `{"check": "split_purchases", "params": {"limit": "10000", "window_days": 7}}`. `params` is optional and only the split check takes any. `201` with the run. |
-| `GET runs/` | Runs, newest first. `?check=<name>` filters. |
+| `GET runs/` | Runs, newest first. `?check=<name>` filters; an unknown name is a `400`, like on `POST runs/`. |
 | `GET runs/<id>/` | One run with the files it read. |
 | `GET runs/<id>/flagged/` | Flagged rows of a run, by row number: `{"count", "limit", "offset", "results"}`. `?limit=` (default 200, at most 1000) and `?offset=`. |
 | `GET runs/<id>/flagged/<flagged_id>/` | One flagged row. |
