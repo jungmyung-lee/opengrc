@@ -615,3 +615,101 @@ Membership IDs belonging to another organization are treated as nonexistent reso
 - Business rules, including valid transitions and protection against removing the last active Admin, are enforced by the account service layer.
 - Membership role and status changes are recorded in their respective history models.
 - All membership queries are scoped to the active organization.
+
+## 13. Audit Planning & Testing API (PR 1)
+
+All endpoints below are relative to `/api/` and require an authenticated active session and active organization membership.
+
+- Cross-organization records and unassigned projects (including their child resources) return **`404 Not Found`**.
+- Request bodies reject unknown fields with **`400 Bad Request`**.
+- Organization IDs are never accepted from URLs or request bodies.
+
+### 13.1 Objectives
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| `GET` | `/projects/{project_id}/objectives/` | `view_projects` + project visibility | Ordered by `position`, `id` |
+| `POST` | `/projects/{project_id}/objectives/` | `plan_objectives` + project visibility | Fields: `title`, `description`, `position` |
+| `GET` | `/projects/{project_id}/objectives/{objective_id}/` | `view_projects` + project visibility | Retrieve objective |
+| `PATCH` | `/projects/{project_id}/objectives/{objective_id}/` | `plan_objectives` + project visibility | Partial update |
+| `DELETE` | `/projects/{project_id}/objectives/{objective_id}/` | `plan_objectives` + project visibility | `204` or `409 Conflict` if risks exist |
+
+### 13.2 Risks
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| `GET` | `/projects/{project_id}/risks/` | `view_projects` + project visibility | Optional `?objective_id=` filter |
+| `POST` | `/projects/{project_id}/risks/` | `manage_risks_controls` + project visibility | Fields: `objective`, `title`, `description`, `inherent_rating`, `residual_rating` |
+| `GET` | `/projects/{project_id}/risks/{risk_id}/` | `view_projects` + project visibility | Includes `control_ids` |
+| `PATCH` | `/projects/{project_id}/risks/{risk_id}/` | `manage_risks_controls` + project visibility | Same-project `objective` only |
+| `DELETE` | `/projects/{project_id}/risks/{risk_id}/` | `manage_risks_controls` + project visibility | `204` or `409 Conflict` if linked controls exist |
+
+Ratings are 0-based integer ranks validated against `ProjectType.rating_scales` (`inherent_risk`/`inherent` and `residual_risk`/`residual`). When no matching scale is configured on the project type, non-null ratings are rejected.
+
+### 13.3 Controls
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| `GET` | `/projects/{project_id}/controls/` | `view_projects` + project visibility | Includes `risk_ids` |
+| `POST` | `/projects/{project_id}/controls/` | `manage_risks_controls` + project visibility | Fields: `reference`, `title`, `description`, `control_type`, `frequency`, `owner` |
+| `GET` | `/projects/{project_id}/controls/{control_id}/` | `view_projects` + project visibility | Retrieve control |
+| `PATCH` | `/projects/{project_id}/controls/{control_id}/` | `manage_risks_controls` + project visibility | Partial update |
+| `DELETE` | `/projects/{project_id}/controls/{control_id}/` | `manage_risks_controls` + project visibility | `204` or `409 Conflict` if linked risks or control tests exist |
+
+`owner` may be any active `Membership` in the active organization (including `business_user`). Being a control owner does not grant Business Users access to planning/testing endpoints.
+
+### 13.4 Risk–Control Relationships
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| `GET` | `/projects/{project_id}/risk-controls/` | `view_projects` + project visibility | Optional `?risk_id=`, `?control_id=` filters |
+| `POST` | `/projects/{project_id}/risk-controls/` | `manage_risks_controls` + project visibility | Body: `{"risk": id, "control": id}`; same project only, unique |
+| `DELETE` | `/projects/{project_id}/risk-controls/{link_id}/` | `manage_risks_controls` + project visibility | Unlinks relationship (`204`) |
+
+### 13.5 Control Tests
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| `GET` | `/projects/{project_id}/control-tests/` | `view_projects` + project visibility | Optional `?control_id=`, `?status=` filters |
+| `POST` | `/projects/{project_id}/control-tests/` | `perform_tests` + project visibility | Starts as `draft`; sets `performed_by` |
+| `GET` | `/projects/{project_id}/control-tests/{control_test_id}/` | `view_projects` + project visibility | Retrieve control test |
+| `PATCH` | `/projects/{project_id}/control-tests/{control_test_id}/` | `perform_tests` + project visibility | Only `round`, `test_steps`, `conclusion`; rejected when `submitted`/`signed_off` |
+| `POST` | `/projects/{project_id}/control-tests/{control_test_id}/start/` | `perform_tests` + project visibility | `draft` or `returned` → `in_progress` |
+| `POST` | `/projects/{project_id}/control-tests/{control_test_id}/submit/` | `perform_tests` + project visibility | `in_progress` → `submitted`; records `submitted_at` |
+
+Status cannot be changed via `PATCH`. Delete endpoints are intentionally omitted to preserve the audit trail.
+
+Allowed transitions: `draft → in_progress → submitted → signed_off | returned → in_progress`. `signed_off` is terminal.
+
+### 13.6 Samples
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| `GET` | `/projects/{project_id}/control-tests/{control_test_id}/samples/` | `view_projects` + project visibility | List samples for control test |
+| `POST` | `/projects/{project_id}/control-tests/{control_test_id}/samples/` | `perform_tests` + project visibility | Rejected when parent test is `submitted`/`signed_off` |
+| `GET` | `/projects/{project_id}/samples/{sample_id}/` | `view_projects` + project visibility | Retrieve sample |
+| `PATCH` | `/projects/{project_id}/samples/{sample_id}/` | `perform_tests` + project visibility | Rejected when parent test is `submitted`/`signed_off` |
+
+`source` is `flagged`, `random`, or `manual`. `random_seed` is required when `source` is `random` and must be `null` for other sources. `result` is `not_tested`, `pass`, or `exception`. Delete endpoints are omitted.
+
+### 13.7 Evidence
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| `GET` | `/projects/{project_id}/samples/{sample_id}/evidence/` | `view_projects` + project visibility | Metadata list (no paths or URLs) |
+| `POST` | `/projects/{project_id}/samples/{sample_id}/evidence/` | `upload_test_evidence` + project visibility | `multipart/form-data` with field `file`; rejected when parent test is `submitted`/`signed_off` |
+| `GET` | `/projects/{project_id}/evidence/{evidence_id}/` | `view_projects` + project visibility | Metadata only (never exposes storage paths) |
+| `GET` | `/projects/{project_id}/evidence/{evidence_id}/download/` | `view_projects` + project visibility | Streams as attachment with `X-Content-Type-Options: nosniff` |
+
+Allowed extensions: `.txt`, `.csv`, `.docx`, `.pdf`, `.png`, `.jpg`, `.jpeg`. Default maximum size: 10 MB (`EVIDENCE_MAX_UPLOAD_BYTES`). Server stores files with UUID filenames in private local storage (`MEDIA_ROOT`), never served directly. Text-based PDFs, TXT, CSV, and DOCX extract text and are marked `machine_readable` (when non-empty); scanned/encrypted PDFs and images are marked `manual_review_only`. Delete endpoints are omitted.
+
+### 13.8 Test Sign-offs
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| `GET` | `/projects/{project_id}/control-tests/{control_test_id}/signoffs/` | `view_projects` + project visibility | Chronological sign-off history |
+| `POST` | `/projects/{project_id}/control-tests/{control_test_id}/signoffs/` | `approve_signoffs` + project visibility | Body: `{"decision": "approved"|"returned", "comment": "..."}` |
+
+- Only `submitted` tests can be signed off (`400` otherwise).
+- Users may **never** approve or return their own work, including Admins (`403 Forbidden`).
+- Sign-off history is preserved across repeated return/resubmit cycles. Delete endpoints are omitted.
