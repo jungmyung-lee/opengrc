@@ -192,14 +192,20 @@ class ProjectAssignmentRevokeSerializer(serializers.Serializer):
 
 
 class MembershipSerializer(serializers.ModelSerializer):
+    user_id = serializers.IntegerField(source="user.id", read_only=True)
+    organization_id = serializers.IntegerField(read_only=True)
     username = serializers.CharField(source="user.username", read_only=True)
+    name = serializers.SerializerMethodField()
     email = serializers.EmailField(source="user.email", read_only=True)
 
     class Meta:
         model = Membership
         fields = (
             "id",
+            "user_id",
+            "organization_id",
             "username",
+            "name",
             "email",
             "role",
             "status",
@@ -207,6 +213,10 @@ class MembershipSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = fields
+
+    def get_name(self, obj):
+        full_name = obj.user.get_full_name().strip()
+        return full_name or obj.user.username
 
 
 class MembershipRoleUpdateSerializer(serializers.Serializer):

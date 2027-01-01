@@ -1347,6 +1347,78 @@ class MembershipAPITests(TestCase):
 
         self.client.force_login(self.admin)
 
+    def deactivate_current_admin(self):
+        """Deactivate the logged-in Admin while preserving another active Admin."""
+
+        second_admin = User.objects.create_user(
+            username="second-membership-admin",
+            password="test-password",
+        )
+
+        Membership.objects.create(
+            user=second_admin,
+            organization=self.organization,
+            role=Membership.Role.ADMIN,
+            status=Membership.Status.ACTIVE,
+        )
+
+        # Establish the active organization context before deactivation.
+        response = self.client.get(reverse("api:member-list"))
+        self.assertEqual(response.status_code, 200)
+
+        # Simulate another Admin deactivating the current Admin.
+        Membership.objects.filter(
+            pk=self.admin_membership.pk,
+        ).update(status=Membership.Status.INACTIVE)
+
+    def test_inactive_admin_cannot_change_member_role(self):
+        self.deactivate_current_admin()
+
+        response = self.client.patch(
+            self.member_url(self.member_membership.pk),
+            {
+                "role": Membership.Role.VIEWER,
+                "reason": "Test inactive admin access",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_inactive_admin_cannot_change_member_status(self):
+        self.deactivate_current_admin()
+
+        response = self.client.patch(
+            reverse(
+                "api:member-status-update",
+                kwargs={"membership_id": self.member_membership.pk},
+            ),
+            {
+                "status": Membership.Status.INACTIVE,
+                "reason": "Test inactive admin access",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_inactive_admin_cannot_rehire_member(self):
+        self.member_membership.status = Membership.Status.LEAVER
+        self.member_membership.save(update_fields=["status"])
+
+        self.deactivate_current_admin()
+
+        response = self.client.post(
+            reverse(
+                "api:member-rehire",
+                kwargs={"membership_id": self.member_membership.pk},
+            ),
+            {"reason": "Test inactive admin access"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+
     def member_url(self, membership_id):
         return reverse(
             "api:member-role-update",
@@ -1374,6 +1446,21 @@ class MembershipAPITests(TestCase):
         response = self.client.get(reverse("api:member-list"))
 
         self.assertEqual(response.status_code, 200)
+
+        member_data = next(
+            item
+            for item in response.data
+            if item["id"] == self.member_membership.pk
+        )
+
+        self.assertEqual(member_data["user_id"], self.member.pk)
+        self.assertEqual(
+            member_data["organization_id"],
+            self.organization.pk,
+        )
+        self.assertEqual(member_data["username"], "membership-user")
+        self.assertEqual(member_data["name"], "membership-user")
+        self.assertEqual(member_data["email"], "member@example.com")
 
         returned_ids = {item["id"] for item in response.data}
 
@@ -1745,3 +1832,20 @@ class MembershipAPITests(TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_membership_response_uses_users_full_name(self):
+        self.member.first_name = "Harshal"
+        self.member.last_name = "Nerkar"
+        self.member.save(update_fields=["first_name", "last_name"])
+
+        response = self.client.get(reverse("api:member-list"))
+
+        self.assertEqual(response.status_code, 200)
+
+        member_data = next(
+            item
+            for item in response.data
+            if item["id"] == self.member_membership.pk
+        )
+
+        self.assertEqual(member_data["name"], "Harshal Nerkar")

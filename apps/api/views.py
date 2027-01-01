@@ -526,6 +526,9 @@ def member_list(request):
 def member_role_update(request, membership_id):
     """Change a member's role."""
 
+    if not can(request, "manage_memberships"):
+        raise PermissionDenied("Only active Admins can manage memberships.")
+
     target_membership = _get_organization_membership(
         request,
         membership_id,
@@ -552,6 +555,9 @@ def member_role_update(request, membership_id):
 def member_status_update(request, membership_id):
     """Change a member's status."""
 
+    if not can(request, "manage_memberships"):
+        raise PermissionDenied("Only active Admins can manage memberships.")
+
     target_membership = _get_organization_membership(
         request,
         membership_id,
@@ -577,6 +583,9 @@ def member_status_update(request, membership_id):
 @permission_classes([IsAuthenticated])
 def member_rehire(request, membership_id):
     """Rehire a membership with LEAVER status."""
+
+    if not can(request, "manage_memberships"):
+        raise PermissionDenied("Only active Admins can manage memberships.")
 
     target_membership = _get_organization_membership(
         request,
