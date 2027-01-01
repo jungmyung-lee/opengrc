@@ -444,7 +444,7 @@ Table flagged_records {
   row_number int [not null]
   record_key varchar [not null]
   reason text [not null]
-  details jsonb
+  details jsonb [not null, default: '{}']
   Note: 'A flagged record is a candidate, not a finding.'
 }
 
