@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 
 from apps.api import audit_views, views
 
@@ -35,6 +35,7 @@ urlpatterns = [
         views.project_detail,
         name="project-detail",
     ),
+    path("projects/<int:project_id>/data/", include("apps.data_checks.api_urls")),
     path(
         "projects/<int:project_id>/assignments/",
         views.project_assignment_list_create,

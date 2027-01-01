@@ -110,6 +110,7 @@ Reports export to Word and Excel (python-docx, openpyxl).
 - Validation: a file with all required columns is accepted even with extra columns or a different column order; extra columns are ignored by the checks. Missing required columns, incompatible schemas or invalid data types are rejected with clear errors. Files that are valid but contain audit anomalies (duplicates, missing approvals, leavers with access) are accepted and flagged. No arbitrary schemas, no automatic column mapping.
 - Checks are pure Python functions, unit-tested against the seed's answer keys.
 - Downloadable templates and header validation are part of the Data tab. Bad uploads must fail cleanly and never crash.
+- API: uploads, runs and flagged records live under `/api/projects/<id>/data/`, see [data-checks-api.md](data-checks-api.md). A check reads the newest accepted upload of each file it needs; every run stores which uploads it read.
 - Evidence formats: AI checking covers TXT, CSV, DOCX and text-based PDF. Scanned files and images are accepted for manual review only and flagged "not machine-readable". No OCR.
 
 ## Background jobs
