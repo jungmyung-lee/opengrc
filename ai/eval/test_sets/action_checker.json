@@ -1,0 +1,110 @@
+{
+  "feature": "action_checker",
+  "cases": [
+    {
+      "id": "ac-01",
+      "input": {
+        "issue": {
+          "title": "Duplicate payments released",
+          "description": "Two duplicate invoice payments were released because the AP system did not check for duplicates.",
+          "recommendation": "Add a duplicate invoice check before payment release."
+        },
+        "action": {
+          "title": "Duplicate invoice control added",
+          "description": "Configured the AP system to block any vendor invoice with the same vendor, invoice number and amount before payment release. Tested with a duplicate payment and it was blocked."
+        },
+        "supporting_evidence": "Configuration screenshot notes: duplicate invoice rule active in AP system; test run blocked invoice INV-1002."
+      }
+    },
+    {
+      "id": "ac-02",
+      "input": {
+        "issue": {
+          "title": "Leavers retain system access",
+          "description": "Terminated employees kept active accounts for up to 40 days.",
+          "recommendation": "Revoke access within one day of termination."
+        },
+        "action": {
+          "title": "Updated employee handbook",
+          "description": "Updated the employee handbook to remind managers to tell IT about leavers."
+        },
+        "supporting_evidence": "Handbook section 4 now says managers should notify IT."
+      }
+    },
+    {
+      "id": "ac-03",
+      "input": {
+        "issue": {
+          "title": "Payments to unknown vendors",
+          "description": "Payments were made to vendors that were not in the approved vendor master list.",
+          "recommendation": "Require vendor master validation before payment release."
+        },
+        "action": {
+          "title": "Vendor validation added to payment run",
+          "description": "The payment run now rejects any vendor id that is missing from the approved vendor master list and logs the exception for review."
+        },
+        "supporting_evidence": "Test payment with vendor V-999 was rejected by the new validation rule."
+      }
+    },
+    {
+      "id": "ac-04",
+      "input": {
+        "issue": {
+          "title": "Paid before approval",
+          "description": "Payments were released before the approval date recorded in the payment file.",
+          "recommendation": "Enforce approval before payment release."
+        },
+        "action": {
+          "title": "Approval date report created",
+          "description": "Created a monthly report that lists payments where the approval date is after the paid date. The report is sent to the AP manager for review."
+        },
+        "supporting_evidence": "Report sample lists two late approvals from March."
+      }
+    },
+    {
+      "id": "ac-05",
+      "input": {
+        "issue": {
+          "title": "Split purchases above approval limit",
+          "description": "Purchase requests were split across several orders to stay below the 5000 approval threshold.",
+          "recommendation": "Detect and block split purchase orders."
+        },
+        "action": {
+          "title": "Split purchase alert implemented",
+          "description": "Added a rule that groups purchase orders by vendor and requester within seven days and blocks approval when the combined amount exceeds the approval threshold."
+        },
+        "supporting_evidence": "Rule blocks combined orders of 5200 across two purchase orders."
+      }
+    },
+    {
+      "id": "ac-06",
+      "input": {
+        "issue": {
+          "title": "Access review not completed",
+          "description": "The quarterly access review was not performed for two quarters.",
+          "recommendation": "Schedule and track the quarterly access review."
+        },
+        "action": {
+          "title": "Access review calendar reminder",
+          "description": "Created a recurring calendar reminder for the system owner to perform the quarterly access review."
+        },
+        "supporting_evidence": "Calendar invitation repeats every three months."
+      }
+    },
+    {
+      "id": "ac-07",
+      "input": {
+        "issue": {
+          "title": "Same person can enter and approve a payment",
+          "description": "The payment system allowed one user to enter and approve the same payment.",
+          "recommendation": "Enforce segregation of duties in the payment system."
+        },
+        "action": {
+          "title": "Segregation of duties enforced",
+          "description": "Changed payment system roles so a user who enters a payment cannot approve it. Attempted approval as the entering user and the system denied it."
+        },
+        "supporting_evidence": "Test transaction showed approval denied for the same user."
+      }
+    }
+  ]
+}

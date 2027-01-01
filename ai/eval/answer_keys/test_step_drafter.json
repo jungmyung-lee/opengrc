@@ -1,0 +1,33 @@
+{
+  "feature": "test_step_drafter",
+  "cases": [
+    {
+      "id": "ts-01",
+      "expected_attributes": [
+        {
+          "name": "Three-way match performed",
+          "required_any": [["three", "match"], ["three-way"], ["invoice", "purchase", "receipt"]]
+        },
+        {
+          "name": "Payment approved before release",
+          "required_any": [["approved", "payment"], ["approval", "before", "payment"], ["match", "before", "payment"]]
+        }
+      ],
+      "must_have_terms": [["match"], ["approval"], ["approved"]]
+    },
+    {
+      "id": "ts-02",
+      "expected_attributes": [
+        {
+          "name": "Review completed by owner",
+          "required_any": [["review", "access"], ["owner", "review"], ["access", "confirmed"]]
+        },
+        {
+          "name": "Leaver access removed",
+          "required_any": [["leaver", "removed"], ["terminated", "removed"], ["access", "removed"], ["leaver", "disabled"]]
+        }
+      ],
+      "must_have_terms": [["leaver"], ["removed"], ["terminated"]]
+    }
+  ]
+}

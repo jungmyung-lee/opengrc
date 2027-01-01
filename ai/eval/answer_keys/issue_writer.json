@@ -1,0 +1,65 @@
+{
+  "feature": "issue_writer",
+  "cases": [
+    {
+      "id": "is-01",
+      "expected_facts": {
+        "exception_count": 2,
+        "samples_tested": 4,
+        "exception_amount_total": 1730.5,
+        "sampled_amount_total": 2940.5,
+        "control_references": ["C-04"]
+      },
+      "severity_rank": 2,
+      "judge_min_average": 4
+    },
+    {
+      "id": "is-02",
+      "expected_facts": {
+        "exception_count": 1,
+        "samples_tested": 3,
+        "exception_amount_total": 300.0,
+        "sampled_amount_total": 1800.0,
+        "control_references": ["C-11"]
+      },
+      "severity_rank": 1,
+      "judge_min_average": 4
+    },
+    {
+      "id": "is-03",
+      "expected_facts": {
+        "exception_count": 3,
+        "samples_tested": 5,
+        "exception_amount_total": 600.0,
+        "sampled_amount_total": 1500.0,
+        "control_references": ["C-07"]
+      },
+      "severity_rank": 2,
+      "judge_min_average": 4
+    },
+    {
+      "id": "is-04",
+      "expected_facts": {
+        "exception_count": 1,
+        "samples_tested": 2,
+        "exception_amount_total": 0.0,
+        "sampled_amount_total": 0.0,
+        "control_references": ["C-15"]
+      },
+      "severity_rank": 0,
+      "judge_min_average": 4
+    },
+    {
+      "id": "is-05",
+      "expected_facts": {
+        "exception_count": 2,
+        "samples_tested": 2,
+        "exception_amount_total": 7500.0,
+        "sampled_amount_total": 7500.0,
+        "control_references": ["C-21", "C-22"]
+      },
+      "severity_rank": 3,
+      "judge_min_average": 4
+    }
+  ]
+}

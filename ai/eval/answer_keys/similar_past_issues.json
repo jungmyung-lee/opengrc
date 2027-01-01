@@ -1,0 +1,12 @@
+{
+  "feature": "similar_past_issues",
+  "cases": [
+    {"id": "sq-01", "expected_issue_id": 101},
+    {"id": "sq-02", "expected_issue_id": 102},
+    {"id": "sq-03", "expected_issue_id": 103},
+    {"id": "sq-04", "expected_issue_id": 104},
+    {"id": "sq-05", "expected_issue_id": 105},
+    {"id": "sq-06", "expected_issue_id": 106},
+    {"id": "sq-07", "expected_issue_id": 107}
+  ]
+}
