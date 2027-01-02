@@ -607,6 +607,7 @@ TableGroup audit_flow {
   samples
   evidence
   issues
+  issue_comments
   actions
   action_comments
   reminders
