@@ -24,7 +24,7 @@ All request/response bodies, URLs, authentication details, permissions, and erro
 | Objectives, risks, controls, RCM | CRUD and risk-control linking | TBD | Exact DTOs, relationship operations TBD | ADR role matrix; same-project linking; errors TBD |
 | Control tests | Create/update/submit, samples, steps, sign-off decision/history | TBD | Step schema, sample/evidence references TBD | Auditor work, PM review; no self-signoff; errors TBD |
 | Evidence | Upload metadata, authorized preview/download | TBD | Multipart limits, hash, readability, response body TBD | Project/action scoped; 404 isolation; errors TBD |
-| Issues/actions | CRUD, assignments, comments, remediation evidence, submit/review | TBD | Exact fields and state transitions TBD | Role and assigned-action constraints; errors TBD |
+| Issues/actions | Create, view, update, assign, comment, remediation evidence, submit / verify / reject / close / cancel (D4.1 has no delete permission) | TBD | Exact fields and state transitions TBD | Role and assigned-action constraints; errors TBD |
 | Data checks | CSV upload/template, run checks, list/detail flagged records | TBD | Six checks known; multipart, parameters, run DTO TBD | Admin/PM/Auditor; flagged rows candidate-only; errors TBD |
 | AI | Create run, poll/read run, list suggestions, accept/reject/retry | TBD | Seven feature payload schemas and run/suggestion DTO TBD | Feature permission; acceptance follows target action; errors TBD |
 | Reports/history | Generate/list/download report; read scoped audit history | TBD | DOCX/XLSX response and history DTO TBD | Authorized project members; errors TBD |

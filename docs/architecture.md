@@ -46,10 +46,10 @@ Layout (Decided): `config/` settings and root URLs; `apps/accounts` (users, orga
 **Scoping.**
 - Every query is scoped to `request.organization`. The organization id never comes from the URL or a form.
 - Another organization's record returns 404, not 403.
-- Admin sees every project of the organization. Project Manager, Auditor and Viewer see only projects they are assigned to (`ProjectAssignment(project, membership)`). Business User sees only issues and actions assigned to them; inside an assigned action they also see a limited `issue_summary` of the parent issue (ADR 0001 D4.2).
+- Admin sees every project of the organization. Project Manager, Auditor and Viewer see only projects they are assigned to (`ProjectAssignment(project, membership)`). Business User sees only issues and actions assigned to them, with no Project Assignment needed; inside an assigned action they also see a limited `issue_summary` of the parent issue (ADR 0001 D4.2).
 - Child records are reached only through an assigned project (`project__organization` plus the assignment check). An unassigned project in the same organization also returns 404 (our choice). A Project Manager who creates a project is assigned to it automatically (our choice).
 
-**Permissions.** Deny by default. One function, `can(request, action, resource=None)`, decides every action; API views use it, never ad-hoc role checks. The frontend only mirrors the result to show or hide controls; it never decides access (see "Frontend and API"). Nobody signs off their own work, Admin included. AI execution and suggestion acceptance follow the permissions required for the corresponding manual operation.
+**Permissions.** Deny by default. One function, `can(request, action, resource=None)`, decides every action; API views use it, never ad-hoc role checks. Pass the record as `resource` when the check is about one record, for example `can(request, "update_assigned_actions", action)`; leave it out when there is no record yet, for example `can(request, "create_projects")`. The frontend only mirrors the result to show or hide controls; it never decides access (see "Frontend and API"). Nobody signs off their own work, Admin included. AI execution and suggestion acceptance follow the permissions required for the corresponding manual operation.
 
 **Superuser.** The Django superuser is for platform administration only. The app never reads `is_superuser`; a superuser without a membership sees nothing in the app. The Django admin is an operator tool, not the organization admin UI.
 
@@ -102,10 +102,10 @@ Issue lifecycle:
 stateDiagram-v2
     [*] --> draft
     draft --> open: Admin or PM review
-    open --> draft: back to draft while no active action
+    open --> draft: back to draft while no non-cancelled action
     open --> in_remediation: system, first valid action created
-    in_remediation --> open: system, last active action cancelled
-    in_remediation --> closed: Admin or PM, all active actions closed
+    in_remediation --> open: system, last non-cancelled action cancelled
+    in_remediation --> closed: Admin or PM, all non-cancelled actions closed
     closed --> [*]
 ```
 

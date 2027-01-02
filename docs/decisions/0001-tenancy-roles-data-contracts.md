@@ -32,14 +32,14 @@ The brief does not say whether a user may belong to several organizations, who m
 - Admin sees every project of the organization.
 - Project Manager, Auditor and Viewer see only projects they are assigned to (`ProjectAssignment(project, membership)`).
 - Business User sees only issues and actions assigned to them (assignee is a membership). No access to projects, risks, controls or tests.
-- Everything below a project (objectives, risks, controls, tests, samples, evidence, issues, actions, data uploads, reports) is reachable only through an assigned project, via `project__organization` and the assignment check.
+- Everything below a project (objectives, risks, controls, tests, samples, evidence, issues, actions, data uploads, reports) is reachable only through an assigned project, via `project__organization` and the assignment check. The Business User is the exception: a Business User needs no Project Assignment and reaches only the Issues and Actions directly assigned to them (the organization check still applies).
 - Our choice: an unassigned project inside the same organization also returns 404, so existence does not leak.
 - Our choice: a Project Manager who creates a project is assigned to it automatically.
 - Our choice (2027-01-02): AI runs. A new user-initiated AI run needs a valid Project that the user can access, and a run that belongs to a project is read like that project's other records. `AIRun.project` is nullable (`on_delete=SET_NULL`) so existing AI records are kept. A run without a project is visible to Admin only (D4.1).
 
 ### D4. Role permissions
 
-D4 was amended by the team on 2027-01-02. The roles and their duties come from the mentor's answer of 2026-12-21. The "Basis" column shows which rows follow the mentor and which are our choices. Everything marked "Our choice" is not mentor-approved and can be challenged. Every check is server-side. Nobody signs off their own work (Admin included).
+D4 was amended by the team on 2027-01-02. The roles and their duties come from the mentor's answer of 2026-12-21. The "Basis" column shows which rows follow the mentor and which are our choices; a rule that the brief itself requires is marked "Spec". Everything marked "Our choice" is not mentor-approved and can be challenged. Every check is server-side. Nobody signs off their own work (Admin included).
 
 #### D4.1. Permission matrix
 
@@ -74,7 +74,7 @@ D4 was amended by the team on 2027-01-02. The roles and their duties come from t
 | Perform control tests | All | – | Project | – | – | Mentor |
 | Upload test evidence | All | – | Project | – | – | Mentor |
 | View / download test evidence | All | Project | Project | Project | – | Our choice |
-| Approve / reject test sign-offs | All | Project | – | – | – | Mentor |
+| Approve / return test sign-offs | All | Project | – | – | – | Mentor |
 
 **3. Issue management**
 
@@ -96,7 +96,7 @@ D4 was amended by the team on 2027-01-02. The roles and their duties come from t
 | Comment on actions | All | Project | Project | – | Own | Our choice (Business User: Mentor) |
 | Upload remediation evidence | All | – | – | – | Own | Mentor |
 | Update remediation progress | All | – | – | – | Own | Mentor |
-| Submit / resubmit fixes | All | – | – | – | Own | Mentor |
+| Submit / resubmit fixes | All | – | – | – | Own | Mentor (the state changes: our choice) |
 | Verify / reject submitted fixes | All | Project | Project | – | – | Our choice |
 | Close verified actions | All | Project | – | – | – | Our choice |
 | Cancel actions | All | Project | – | – | – | Our choice |
@@ -108,7 +108,7 @@ D4 was amended by the team on 2027-01-02. The roles and their duties come from t
 |---|---|---|---|---|---|---|
 | View reports | All | Project | Project | Project | – | Mentor |
 | Generate / edit / accept report summaries | All | Project | – | – | – | Our choice |
-| Export reports | All | Project | Project | Project | – | Mentor (Auditor: our choice) |
+| Export reports | All | Project | Project | Project | – | Mentor (Auditor, Viewer: our choice) |
 | View project-level AI run logs | All | Project | Project | – | – | Our choice |
 | View AI run logs without a project | All | – | – | – | – | Our choice |
 | View project-level change history | All | Project | Project | – | – | Our choice |
@@ -152,7 +152,7 @@ DRAFT            Auditor writes the issue. Admin / PM review it officially.
 OPEN             Issue confirmed, remediation not planned yet.
    |             System: first valid Action created and assigned.
 IN_REMEDIATION   Remediation is planned and tracked.
-   |             All active Actions CLOSED. Admin / PM close the Issue.
+   |             All non-cancelled Actions CLOSED. Admin / PM close the Issue.
 CLOSED           Issue closed. Final state.
 ```
 
@@ -161,7 +161,7 @@ CLOSED           Issue closed. Final state.
 | Draft → Open | All | Project | – | – | – |
 | Open → Draft | All | Project | – | – | – |
 | Open → In remediation | System | System | System | – | – |
-| In remediation → Open (last active Action cancelled) | System | System | System | – | – |
+| In remediation → Open (last non-cancelled Action cancelled) | System | System | System | – | – |
 | In remediation → Closed | All | Project | – | – | – |
 
 "System" means an automatic change made by the backend, not by a user action.
@@ -169,15 +169,14 @@ CLOSED           Issue closed. Final state.
 Rules:
 
 - If a draft needs changes, the review leaves it in Draft and records the change request.
-- An approved Issue can go back to Draft only while it has no active Action.
+- An approved Issue can go back to Draft only while it has no non-cancelled Action.
 - Nobody can officially approve their own Issue.
 - The first valid Action created with its assignee changes the Issue from Open to In remediation. Action creation and the status change are done in one database transaction; if the Action fails, the status does not change.
-- An Issue is closed by Admin or PM after all its Actions are closed and at least one Action exists. It is not closed automatically.
-- A cancelled Action (D4.4) is left out of the closing rule: at least one non-cancelled Action must exist, and every non-cancelled Action must be Closed.
+- Only an Admin or Project Manager can close an Issue when at least one non-cancelled Action exists and all non-cancelled Actions are closed. It is not closed automatically.
 - CLOSED is a final (terminal) state. A closed Issue cannot get new Actions, cannot be edited and cannot be reopened. If the same problem comes back, a new Issue is created.
 - The automatic change is triggered when the number of valid (non-cancelled) Actions goes from 0 to 1. If all Actions of an Issue are cancelled, the Issue goes back to Open so new Actions can be created, and the next Action moves it to In remediation again.
 
-An issue automatically transitions from OPEN to IN_REMEDIATION when its first valid action is successfully created and assigned. Both operations must be completed within the same database transaction. An issue can only be closed by an authorized Admin or Project Manager after all its actions have been closed and at least one action exists.
+An issue automatically transitions from OPEN to IN_REMEDIATION when its first valid action is successfully created and assigned. Both operations must be completed within the same database transaction.
 
 | Issue state | Valid Actions | Allowed |
 |---|---|---|
@@ -196,7 +195,7 @@ Enforced by the backend:
 | Issue without an Action | Yes |
 | Action on a Draft (not yet approved) Issue | No |
 | Moving an Issue to In remediation without an Action | No |
-| Closing an Issue while an active Action is not closed | No |
+| Closing an Issue while a non-cancelled Action is not closed | No |
 | Closing an Issue that has no Action | No |
 | Action on a Closed Issue | No |
 | Editing a Closed Issue | No |
@@ -222,16 +221,19 @@ States: `open`, `submitted`, `rejected`, `verified`, `closed`, `cancelled`.
 - Nobody verifies or closes a fix that they submitted themselves (Admin included). Every submission and resubmission records who submitted it and when (`submitted_by_id`, `submitted_at`).
 - Rejecting a submitted fix (Submitted → Rejected) needs a reason. The reason is stored in the change history row of the status change (`history_change_reason`, django-simple-history), not in a column of `actions`, so every rejection of an action is kept. The history row also records the acting Membership, and the status change and its history row are written in the same database transaction. Backend has to record the Membership and the reason explicitly; the default django-simple-history setup does not do it. An official rejection reason is different from an ordinary comment.
 - Our choice: The latest rejection reason must be included in the action detail response for authorized users, including the assigned Business User, without granting access to the full change history.
-- The latest rejection reason is read by Backend from the change history and returned as `latest_rejection_reason`. It is not a separate column. Seeing it needs no new permission: it belongs to "View actions" (All / Project / Project / Project / Own). "View project-level change history" and "View organization-level change history" stay as in D4.1, so a Business User still cannot open the change history.
+- The latest rejection reason is read by Backend from the change history and returned as `latest_rejection_reason`. It is read from the latest history row in which the status changed from Submitted to Rejected, not from the latest history row of the Action. It is not a separate column. Seeing it needs no new permission: it belongs to "View actions" (All / Project / Project / Project / Own). "View project-level change history" and "View organization-level change history" stay as in D4.1, so a Business User still cannot open the change history.
 - Cancelling is a decision of Admin or PM. An Auditor can ask for an unnecessary Action to be cancelled, for example in a comment.
 - A cancellation must record a reason. Nothing is deleted: the Action, its data and its evidence stay.
 - Marking an Action that was not done as Closed is not allowed. Cancel it instead.
+- Our choice: The remediation content and the remediation evidence can be added or changed only while the Action is Open or Rejected. In Submitted, Verified, Closed and Cancelled they are locked. If a submitted fix has to change, the reviewer rejects it with a reason and the assignee resubmits it.
 - When an Action is cancelled, the Issue rules of D4.3 apply.
 - AI output never changes an Action status, verifies a fix or closes an Action (D4.5).
 
-#### D4.5. AI feature permissions (Our choice)
+#### D4.5. AI feature permissions
 
-AI execution and suggestion acceptance follow the permissions required for the corresponding manual operation.
+Spec: AI only suggests, a person must accept or edit each suggestion, and the core audit works without AI.
+
+Our choice: AI execution and suggestion acceptance follow the permissions required for the corresponding manual operation.
 
 | AI feature | Corresponding manual operation |
 |---|---|
@@ -278,26 +280,26 @@ Action checker. The Action Checker may be executed by authorized Admins, Project
 
 #### D4.6. Authorization enforcement and tests
 
-Common rules:
+Common rules (the basis is in brackets):
 
-- **Tenant isolation.** Only data of the current active organization can be reached.
-- **Project scoping.** PM, Auditor and Viewer are limited to their assigned projects.
-- **Direct assignment.** A Business User is limited to the Issues and Actions directly assigned to them.
-- **Active membership.** Only an ACTIVE membership is allowed.
-- **No self-sign-off.** Nobody approves their own work, Admin included.
-- **Independent issue review.** Nobody formally reviews their own Issue.
-- **Independent fix verification.** Nobody verifies or closes a fix that they submitted.
-- **Human approval of AI.** Accepting an AI suggestion follows the permission of the manual operation it replaces (D4.5).
-- **Server-side enforcement.** The backend checks every permission and every state change; the frontend only mirrors the result.
-- **Deny by default.** A permission or a state transition that is not allowed is denied.
+- **Tenant isolation.** Only data of the current active organization can be reached. (Spec)
+- **Project scoping.** PM, Auditor and Viewer are limited to their assigned projects. (Mentor)
+- **Direct assignment.** A Business User is limited to the Issues and Actions directly assigned to them. (Mentor)
+- **Active membership.** Only an ACTIVE membership is allowed. (Mentor)
+- **No self-sign-off.** Nobody approves their own work, Admin included. (Mentor)
+- **Independent issue review.** Nobody formally reviews their own Issue. (Our choice)
+- **Independent fix verification.** Nobody verifies or closes a fix that they submitted. (Our choice)
+- **Human approval of AI.** Accepting an AI suggestion follows the permission of the manual operation it replaces (D4.5). (Spec for the human acceptance; our choice for the permission it follows)
+- **Server-side enforcement.** The backend checks every permission and every state change; the frontend only mirrors the result. (Spec)
+- **Deny by default.** A permission or a state transition that is not allowed is denied. (Our choice)
 
 Tests:
 
 - `roles` tests cover the permission matrix of D4.1.
-- Tests cover the allowed and the denied state transitions of D4.3 and D4.4, including the automatic changes of the Issue state, the cancellation rules, the closed-Issue rules, the rejection reason and who can see the latest rejection reason (the assigned Business User can, and cannot open the change history).
+- Tests cover the allowed and the denied state transitions of D4.3 and D4.4, including the automatic changes of the Issue state, the cancellation rules, the closed-Issue rules, the rejection reason and who can see the latest rejection reason (the assigned Business User can, and cannot open the change history), and the edit lock on Submitted, Verified, Closed and Cancelled Actions.
 - Tests cover no self-sign-off, independent issue review and independent fix verification.
 - A Business User who has only an Action cannot read the parent Issue or other people's Actions.
-- One integration test completes a whole audit with AI disabled.
+- One integration test completes a whole audit with AI disabled. (Spec)
 
 ### D5. Data tab, samples and data checks
 
