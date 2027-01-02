@@ -82,6 +82,7 @@ Supported action names:
 - verify_actions
 - close_actions
 - export_reports
+- manage_report_summary
 - view_issues_actions
 - reply_on_actions
 - upload_action_evidence
@@ -89,6 +90,14 @@ Supported action names:
 - view_ai_run_log
 
 Authorization is deny-by-default.
+
+Changes required by ADR 0001 D4 (amended 2027-01-02):
+
+- Auditor: add `assign_action_owners`, remove `close_actions`.
+- `reply_on_actions` (comments on actions) is also allowed for Project Manager and Auditor.
+- `manage_report_summary`: write, edit and accept report summaries (Admin, Project Manager). `export_reports` stays for viewing and exporting reports.
+- New permissions are needed for commenting on issues, assigning issue owners and cancelling actions. Backend chooses their names; the allowed roles are in ADR 0001 D4.1.
+- The action detail response includes `latest_rejection_reason`, read from the change history for every user who may view the action, including the assigned Business User. It needs no new permission and does not open the change history to the Business User (ADR 0001 D4.4).
 
 Business Users must provide the relevant resource:
 
@@ -159,7 +168,7 @@ The following capabilities still require additional implementation:
 
 - ProjectAssignment-based visibility restrictions.
 - Project-level authorization for Admin, Project Manager, Auditor and Viewer.
-- Prevention of self-approval, including Admins.
+- Prevention of self-approval, including Admins (test sign-offs, issue review, fix verification and closing: ADR 0001 D4.6).
 - Integration of these contracts into future Audit and Data Checks views.
 
 Until these are implemented, teams must not assume that organization scoping

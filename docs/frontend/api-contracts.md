@@ -6,8 +6,8 @@ The architecture and ADR documents are the authority for business rules. They do
 
 - Active organization comes from the Django session and is rechecked on every request. The organization ID is not trusted from a URL or request body.
 - Active membership and server-side `can(request, action)` govern access. Cross-organization and unassigned records return generic 404s.
-- Roles are `admin`, `project_manager`, `auditor`, `viewer`, and `business_user`; active membership is required. Business users only see their assigned issues/actions and may submit authorized action evidence/comments.
-- Project statuses are `planning`, `fieldwork`, `reporting`, `closed`; control-test statuses are `draft`, `in_progress`, `submitted`, `signed_off`, `returned`; issue statuses are `draft`, `open`, `in_remediation`, `closed`; action statuses are `open`, `submitted`, `verified`, `closed`, `rejected`.
+- Roles are `admin`, `project_manager`, `auditor`, `viewer`, and `business_user`; active membership is required. Business users only see their assigned issues/actions (inside an assigned action they see a limited `issue_summary` of the parent issue) and may submit authorized action evidence/comments.
+- Project statuses are `planning`, `fieldwork`, `reporting`, `closed`; control-test statuses are `draft`, `in_progress`, `submitted`, `signed_off`, `returned`; issue statuses are `draft`, `open`, `in_remediation`, `closed`; action statuses are `open`, `submitted`, `verified`, `closed`, `rejected`, `cancelled`. Who may make each transition: ADR 0001 D4.3 and D4.4. The action detail response includes `latest_rejection_reason` for every user who may view the action, including the assigned Business User (ADR 0001 D4.4). It is read from the change history, not stored as a column.
 - AI is suggestion-only with human acceptance; CSV flagged records are candidates, not findings. Evidence downloads are authorized Django views, never raw media URLs.
 - The documented data-check inputs and required columns are in `docs/decisions/0001-tenancy-roles-data-contracts.md`.
 
