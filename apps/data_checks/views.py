@@ -145,6 +145,28 @@ def upload_detail(request, project_id, upload_id):
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
+def upload_rows(request, project_id, upload_id):
+    """One page of the rows of an accepted upload, to pick samples from.
+
+    ``{"count", "limit", "offset", "results": [{"row_number", "record_key", "values"}]}``.
+    """
+    services.require_sample_access(actor_membership=request.membership, project_id=project_id)
+    limit, offset = _page_params(request)
+    try:
+        count, rows = services.list_upload_rows(
+            actor_membership=request.membership,
+            project_id=project_id,
+            upload_id=upload_id,
+            limit=limit,
+            offset=offset,
+        )
+    except DjangoValidationError as error:
+        _raise_validation(error)
+    return Response({"count": count, "limit": limit, "offset": offset, "results": rows})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
 def check_list(request, project_id):
     """The six checks, the files each needs, and whether this project can run it now."""
     return Response(

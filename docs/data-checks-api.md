@@ -9,9 +9,11 @@ All paths are relative to `/api/projects/<project_id>/data/` and need the sessio
 |---|---|---|---|---|---|
 | Upload a CSV, run a check | Y | Y | Y | - | - |
 | Read files, runs, flagged rows, templates | Y | Y | Y | Y | - |
+| Read the rows of an upload, to pick samples from | Y | - | Y | - | - |
 
 * A project in another organization, or one the member is not assigned to, is `404` (Admin sees every project of their organization). The check runs before the role is looked at.
 * A role without the permission gets `403`; no session gets `401`.
+* Reading the rows of an upload is our choice: it follows `perform_tests` (Admin and Auditor), because the rows exist to build samples. It is not a separate permission.
 * A Django superuser without a membership gets `403`: the app never lets a superuser bypass the organization.
 
 ## Endpoints
@@ -23,6 +25,7 @@ All paths are relative to `/api/projects/<project_id>/data/` and need the sessio
 | `GET uploads/` | Uploads of the project, newest first, rejected ones included. |
 | `POST uploads/` | Multipart form: `dataset` and `file`. `201` with the upload when accepted; `400` with `{"detail", "upload"}` when rejected (the rejected attempt is recorded, its file is not kept). |
 | `GET uploads/<id>/` | One upload. |
+| `GET uploads/<id>/rows/` | One page of the rows of an accepted upload, by row number: `{"count", "limit", "offset", "results"}`, each result `{"row_number", "record_key", "values"}`. `?limit=` (default 200, at most 1000) and `?offset=`. `400` for a rejected upload. Needs `perform_tests`. |
 | `GET checks/` | The six checks: label, description, files needed, default parameters, `ready`, `missing_datasets`, `last_run_id`. |
 | `POST runs/` | JSON `{"check": "split_purchases", "params": {"limit": "10000", "window_days": 7}}`. `params` is optional and only the split check takes any. `201` with the run. |
 | `GET runs/` | Runs, newest first. `?check=<name>` filters; an unknown name is a `400`, like on `POST runs/`. |
@@ -71,7 +74,28 @@ A flagged row:
 }
 ```
 
+A row of an upload (`GET uploads/<id>/rows/`):
+
+```json
+{
+  "row_number": 44, "record_key": "PAY-0043",
+  "values": {"payment_id": "PAY-0043", "vendor_id": "V-012", "amount": "4200.00", "entered_date": "2026-03-02", "approved_by": null}
+}
+```
+
+`row_number` is a spreadsheet row (the header is row 1). `record_key` is the file's key column (`payment_id`, `vendor_id`, `employee_id`, `account_id`, `invoice_ref` or `po_number`). `values` holds the columns of the file, dates as `YYYY-MM-DD`, amounts as exact strings, blank optional cells as `null`.
+
 A flagged row is a candidate for the auditor, not a finding. `row_number` and `record_key` are what a sample points at (source `flagged`).
+
+## Rows for samples
+
+A sample can come from a flagged record, a random pick or a manual pick (ADR 0001 D5). The Sample code reads the rows through `apps.data_checks.services`; all of them check the organization, the assignment and `perform_tests`, like the endpoint above:
+
+* `list_upload_rows(...)` and `get_upload_row(..., row_number=)` read the rows of an accepted upload. A row number that is not a data row (the header, or past the end) is a 404.
+* `pick_random_rows(..., count=, seed=None)` returns `(seed, rows)`. The same upload, count and seed always give the same rows, on any machine: rows are ranked by the SHA-256 of `<seed>:<row number>` and the first `count` are kept, listed by row number. Without a seed one is drawn (0 to 2,147,483,647, the size of `samples.random_seed`); the caller stores it on the sample. `count` is 1 to 1,000 and at most the number of data rows.
+* A flagged record is read with `get_flagged_record(...)` as before, which also makes sure it belongs to the same project.
+
+A pick depends on the upload it was made from, so the Sample code has to keep which upload (for example `upload_id` in `record_snapshot`); what a sample stores is decided there, not here.
 
 ## Errors
 
