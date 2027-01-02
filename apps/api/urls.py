@@ -46,4 +46,29 @@ urlpatterns = [
         views.project_assignment_revoke,
         name="project-assignment-revoke",
     ),
+    path(
+        "members/",
+        views.member_list,
+        name="member-list",
+    ),
+    path(
+        "members/<int:membership_id>/role/",
+        views.member_role_update,
+        name="member-role-update",
+    ),
+    path(
+        "members/<int:membership_id>/status/",
+        views.member_status_update,
+        name="member-status-update",
+    ),
+    path(
+        "members/<int:membership_id>/rehire/",
+        views.member_rehire,
+        name="member-rehire",
+    ),
+    path(
+        "members/<int:membership_id>/history/",
+        views.member_history,
+        name="member-history",
+    ),
 ]
