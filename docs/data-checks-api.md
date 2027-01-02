@@ -12,6 +12,7 @@ All paths are relative to `/api/projects/<project_id>/data/` and need the sessio
 
 * A project in another organization, or one the member is not assigned to, is `404` (Admin sees every project of their organization). The check runs before the role is looked at.
 * A role without the permission gets `403`; no session gets `401`.
+* Both checks run before the request body is read or its fields are checked. A member who may not make a request gets `404` or `403` even if the file is missing or the body is malformed; only a member who may make it gets a `400` for a bad request.
 * A Django superuser without a membership gets `403`: the app never lets a superuser bypass the organization.
 
 ## Endpoints

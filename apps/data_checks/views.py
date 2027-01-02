@@ -103,6 +103,8 @@ def upload_list_create(request, project_id):
         uploads = services.list_uploads(actor_membership=request.membership, project_id=project_id)
         return Response(DataUploadSerializer(uploads, many=True).data)
 
+    # Organization, assignment and role come before the body is read (ADR 0001 D3 and D4.6).
+    services.require_upload_access(actor_membership=request.membership, project_id=project_id)
     dataset = (request.data.get("dataset") or "").strip()
     uploaded = request.FILES.get("file")
     errors = {}
@@ -159,6 +161,7 @@ def run_list_create(request, project_id):
     if request.method == "GET":
         return _list_runs(request, project_id)
 
+    services.require_run_access(actor_membership=request.membership, project_id=project_id)
     check = request.data.get("check")
     if not isinstance(check, str) or not check.strip():
         raise DRFValidationError({"check": ["Choose a check to run."]})
@@ -190,6 +193,7 @@ def run_detail(request, project_id, run_id):
 @permission_classes([IsAuthenticated])
 def flagged_list(request, project_id, run_id):
     """One page of flagged rows of a run: ``{"count", "limit", "offset", "results"}``."""
+    services.require_project_access(actor_membership=request.membership, project_id=project_id)
     limit, offset = _page_params(request)
     count, records = services.list_flagged_records(
         actor_membership=request.membership,
