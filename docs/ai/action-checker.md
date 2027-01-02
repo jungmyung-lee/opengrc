@@ -7,6 +7,14 @@
 Checks whether a submitted fix addresses the issue. A person sees the result and decides whether to rely on it; the AI never accepts or closes an action itself.
 Entry point: `ai.services.check_action` (feature key `action_checker`). When persisted it writes one `AIRun` and one `AISuggestion` of kind `action_check`.
 
+## When it runs and who may run it
+Our choice (ADR 0001 D4.5). The Action Checker may be executed by authorized Admins, Project Managers, and Auditors at two stages:
+
+- OPEN — Design adequacy: Evaluates whether the planned action adequately addresses the issue. Completion evidence is not required.
+- SUBMITTED — Implementation effectiveness: Evaluates whether the submitted fix addresses the issue, using the available remediation evidence.
+
+AI outputs remain suggestions and must not automatically change action statuses, verify fixes, or close actions. The brief requires the SUBMITTED stage; the OPEN stage is optional. Both stages call the same `check_action`; at the OPEN stage `supporting_evidence` is empty. The API and the frontend must apply the stage rules and permissions; the service itself does not check the action status.
+
 ## Input
 `ActionCheckerInput` (`ai/schemas.py`):
 

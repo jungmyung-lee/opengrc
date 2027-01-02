@@ -30,7 +30,7 @@ The browser UI is a Next.js app with shadcn/ui, in `frontend/`. Django templates
 
 ### D4. Permissions are enforced only on the server (Proposed)
 
-Every endpoint calls `can(request, action)` and scopes queries to `request.organization`. Responses carry what the current user may do so the UI can hide buttons. The frontend never decides access.
+Every protected endpoint checks permissions using `can()`, passing the relevant resource when applicable, and enforces organization and resource access scoping (`request.organization`). Responses carry what the current user may do so the UI can hide buttons. The frontend never decides access.
 
 ### D5. Errors and status codes (Proposed)
 

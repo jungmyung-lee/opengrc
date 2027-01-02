@@ -5,7 +5,7 @@
 // Tenancy: top-level tables carry organization_id. Child tables are scoped through
 // their parent (for example risks -> objectives -> projects -> organization_id).
 // Actors (who did something) point to memberships, so an actor always belongs to the organization.
-// Auditable tables also get django-simple-history tables (historical_*), not drawn here.
+// Auditable tables also get django-simple-history tables (historical_*), not drawn here. Their rows must record the acting membership, not only the user.
 
 Project openGRC {
   database_type: 'PostgreSQL'
@@ -78,6 +78,7 @@ Enum action_status {
   verified
   closed
   rejected
+  cancelled
 }
 
 Enum dataset_type {
@@ -346,10 +347,13 @@ Table issues {
   title varchar [not null]
   description text
   severity int [note: 'integer rank; label from project type']
-  status issue_status [not null, default: 'draft']
+  status issue_status [not null, default: 'draft', note: 'Transitions and who may make them: ADR 0001 D4.3. open to in_remediation is automatic when the first valid action is created. closed is final: no new actions, no edits, no reopening.']
   recommendation text
   assignee_id bigint [note: 'membership responsible for the issue; Business User sees only issues/actions assigned to them']
   reviewed_by_id bigint
+  reviewed_at timestamptz
+  closed_by_id bigint
+  closed_at timestamptz
   source_suggestion_id bigint [unique]
   embedding vector(384) [note: 'pgvector, for similar past issues. Dimension depends on the local model.']
   created_by_id bigint
@@ -363,13 +367,28 @@ Table actions {
   description text
   assignee_id bigint [not null, note: 'membership of the assignee (usually a Business User)']
   due_date date
-  status action_status [not null, default: 'open']
+  status action_status [not null, default: 'open', note: 'cancelled is set by Admin or PM from open, submitted or rejected. A cancelled action keeps its data and evidence. ADR 0001 D4.4.']
+  submitted_by_id bigint [note: 'membership that submitted the fix; set on every submit and resubmit. Nobody verifies or closes a fix they submitted.']
   submitted_at timestamptz
   verified_by_id bigint
   verified_at timestamptz
+  closed_by_id bigint
+  closed_at timestamptz
+  cancelled_by_id bigint
+  cancelled_at timestamptz
+  cancellation_reason text [note: 'required when status = cancelled']
   created_by_id bigint
   created_at timestamptz [not null]
-  Note: '[DECIDED] A Business User sees and updates only actions (and issues) assigned to them.'
+  Note: '[DECIDED] A Business User sees and updates only actions (and issues) assigned to them. [DECIDED, team 2027-01-02] An action always belongs to one issue; the states and who may change them are in ADR 0001 D4.4. The submitted, closed and cancelled columns and the cancelled state are our choice. A rejection reason is not a column: it is stored in the change history row of the status change (ADR 0001 D4.4).'
+}
+
+Table issue_comments {
+  id bigint [pk, increment]
+  issue_id bigint [not null]
+  author_id bigint [not null]
+  body text [not null]
+  created_at timestamptz [not null]
+  Note: '[DECIDED, team 2027-01-02] Comments on an issue (ADR 0001 D4.1 and D4.3). A Business User comments only on an issue assigned to them.'
 }
 
 Table action_comments {
@@ -453,7 +472,7 @@ Table flagged_records {
 Table ai_runs {
   id bigint [pk, increment]
   organization_id bigint [not null]
-  project_id bigint
+  project_id bigint [note: 'nullable so existing AI records are kept (on_delete SET_NULL). A new user run needs a project; a run without a project is visible to Admin only. ADR 0001 D3.']
   feature ai_feature [not null]
   requested_by_id bigint [not null]
   status ai_run_status [not null, default: 'queued']
@@ -524,11 +543,17 @@ Ref: issues.project_id > projects.id
 Ref: issues.control_test_id >? control_tests.id
 Ref: issues.assignee_id >? memberships.id
 Ref: issues.reviewed_by_id >? memberships.id
+Ref: issues.closed_by_id >? memberships.id
 Ref: issues.created_by_id >? memberships.id
 Ref: actions.issue_id > issues.id
 Ref: actions.assignee_id > memberships.id
+Ref: actions.submitted_by_id >? memberships.id
 Ref: actions.verified_by_id >? memberships.id
+Ref: actions.closed_by_id >? memberships.id
+Ref: actions.cancelled_by_id >? memberships.id
 Ref: actions.created_by_id >? memberships.id
+Ref: issue_comments.issue_id > issues.id
+Ref: issue_comments.author_id > memberships.id
 Ref: action_comments.action_id > actions.id
 Ref: action_comments.author_id > memberships.id
 Ref: reminders.action_id > actions.id
@@ -582,6 +607,7 @@ TableGroup audit_flow {
   samples
   evidence
   issues
+  issue_comments
   actions
   action_comments
   reminders
