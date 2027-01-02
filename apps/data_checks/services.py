@@ -10,8 +10,10 @@ not assigned to, is a 404 before any permission is looked at. After that the rol
 import hashlib
 import json
 import os
+import secrets
 import tempfile
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 
 from django.conf import settings
@@ -33,10 +35,13 @@ from apps.data_checks.checks import (
 from apps.data_checks.enums import CheckType, Dataset
 from apps.data_checks.models import DataCheckRun, DataCheckRunInput, DataUpload, FlaggedRecord
 from apps.data_checks.schemas import DATASET_SPECS
-from apps.data_checks.validation import validate_csv
+from apps.data_checks.validation import ParsedRow, validate_csv
 
 FLAG_BATCH_SIZE = 500
 MAX_ORIGINAL_NAME_LENGTH = 255
+MAX_RANDOM_PICK = 1000
+# ``samples.random_seed`` is a 32-bit integer (docs/erd.dbml).
+MAX_SEED = 2**31 - 1
 
 
 def upload_root() -> Path:
@@ -69,6 +74,12 @@ def _project_for(actor_membership, project_id: int, permission: str) -> tuple[Pr
 def require_project_access(*, actor_membership, project_id: int) -> Project:
     """For read-only endpoints that only need the project to be visible to the member."""
     project, _ = _project_for(actor_membership, project_id, "view_projects")
+    return project
+
+
+def require_sample_access(*, actor_membership, project_id: int) -> Project:
+    """For endpoints that read upload rows to pick samples (the ``perform_tests`` permission)."""
+    project, _ = _project_for(actor_membership, project_id, "perform_tests")
     return project
 
 
@@ -389,3 +400,94 @@ def get_flagged_record(
     if record is None:
         raise Http404("Flagged record not found.")
     return record
+
+
+# Rows of an upload, for samples ---------------------------------------------------------------
+#
+# A sample can come from a flagged record, a random pick or a manual pick (ADR 0001 D5). These
+# functions give the Sample code the rows of an accepted upload. Whoever may perform tests may
+# read them; the Sample code still checks its own permission.
+
+
+def _upload_for_rows(actor_membership, project_id: int, upload_id: int) -> DataUpload:
+    """The accepted upload (404 if not in this project, 400 if it was rejected)."""
+    project, _ = _project_for(actor_membership, project_id, "perform_tests")
+    upload = project.data_uploads.filter(pk=upload_id).first()
+    if upload is None:
+        raise Http404("Upload not found.")
+    if upload.status != DataUpload.Status.ACCEPTED:
+        raise ValidationError({"upload": "This upload was rejected, so it has no rows."})
+    return upload
+
+
+def _plain(value):
+    """A value of a parsed row as JSON (dates as YYYY-MM-DD, amounts as exact strings)."""
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return str(value)
+    return value
+
+
+def _row_as_dict(upload: DataUpload, row: ParsedRow) -> dict:
+    key_column = DATASET_SPECS[Dataset(upload.dataset)].key_column
+    return {
+        "row_number": row.number,
+        "record_key": str(row.data[key_column])[:255],
+        "values": {name: _plain(value) for name, value in row.data.items()},
+    }
+
+
+def list_upload_rows(
+    *, actor_membership, project_id: int, upload_id: int, limit: int = 200, offset: int = 0
+) -> tuple[int, list[dict]]:
+    """One page of the rows of an accepted upload, by row number, and the total count."""
+    upload = _upload_for_rows(actor_membership, project_id, upload_id)
+    rows = _read_rows(upload)
+    return len(rows), [_row_as_dict(upload, row) for row in rows[offset : offset + limit]]
+
+
+def get_upload_row(*, actor_membership, project_id: int, upload_id: int, row_number: int) -> dict:
+    """One row of an accepted upload. Row 1 is the header, so the first data row is 2."""
+    upload = _upload_for_rows(actor_membership, project_id, upload_id)
+    for row in _read_rows(upload):
+        if row.number == row_number:
+            return _row_as_dict(upload, row)
+    raise Http404("Row not found.")
+
+
+def _clean_pick(count, seed) -> tuple[int, int]:
+    """Check the size and seed of a random pick; a missing seed is drawn here."""
+    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_RANDOM_PICK:
+        raise ValidationError({"count": f"Choose a whole number from 1 to {MAX_RANDOM_PICK}."})
+    if seed is None:
+        seed = secrets.randbelow(MAX_SEED + 1)
+    if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed <= MAX_SEED:
+        raise ValidationError({"seed": f"The seed must be a whole number from 0 to {MAX_SEED}."})
+    return count, seed
+
+
+def _pick_rank(seed: int, row_number: int) -> bytes:
+    return hashlib.sha256(f"{seed}:{row_number}".encode()).digest()
+
+
+def pick_random_rows(
+    *, actor_membership, project_id: int, upload_id: int, count: int, seed: int | None = None
+) -> tuple[int, list[dict]]:
+    """Pick ``count`` rows of an accepted upload at random; return ``(seed, rows)``.
+
+    The same upload, count and seed always give the same rows, on any machine and Python
+    version: rows are ranked by a SHA-256 of ``seed:row_number`` and the first ``count`` are
+    kept (returned by row number). Without a seed one is drawn; the caller stores it on the
+    sample so the pick can be reproduced.
+    """
+    upload = _upload_for_rows(actor_membership, project_id, upload_id)
+    count, seed = _clean_pick(count, seed)
+    rows = _read_rows(upload)
+    if count > len(rows):
+        raise ValidationError(
+            {"count": f"The file has {len(rows)} data row(s); ask for at most that many."}
+        )
+    chosen = sorted(rows, key=lambda row: _pick_rank(seed, row.number))[:count]
+    chosen.sort(key=lambda row: row.number)
+    return seed, [_row_as_dict(upload, row) for row in chosen]

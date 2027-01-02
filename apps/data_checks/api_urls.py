@@ -9,6 +9,7 @@ urlpatterns = [
     path("datasets/<str:dataset>/template/", views.dataset_template, name="data-template"),
     path("uploads/", views.upload_list_create, name="data-upload-list"),
     path("uploads/<int:upload_id>/", views.upload_detail, name="data-upload-detail"),
+    path("uploads/<int:upload_id>/rows/", views.upload_rows, name="data-upload-rows"),
     path("checks/", views.check_list, name="data-check-list"),
     path("runs/", views.run_list_create, name="data-run-list"),
     path("runs/<int:run_id>/", views.run_detail, name="data-run-detail"),
