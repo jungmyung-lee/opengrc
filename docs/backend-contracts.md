@@ -97,6 +97,7 @@ Changes required by ADR 0001 D4 (amended 2027-01-02):
 - `reply_on_actions` (comments on actions) is also allowed for Project Manager and Auditor.
 - `manage_report_summary`: write, edit and accept report summaries (Admin, Project Manager). `export_reports` stays for viewing and exporting reports.
 - New permissions are needed for commenting on issues, assigning issue owners and cancelling actions. Backend chooses their names; the allowed roles are in ADR 0001 D4.1.
+- A Business User reaches their Issues and Actions by direct assignment, not through a project. Do not use `get_project()` for them: it requires `view_projects`, which the Business User does not have, and that permission should not be widened. Use a separate access path that checks the direct assignment and the organization (ADR 0001 D3).
 - The action detail response includes `latest_rejection_reason`, read from the change history for every user who may view the action, including the assigned Business User. It needs no new permission and does not open the change history to the Business User (ADR 0001 D4.4).
 
 Business Users must provide the relevant resource:
