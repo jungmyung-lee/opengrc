@@ -669,3 +669,64 @@ def test_two_organizations_keep_separate_files_and_results(world):
     assert FlaggedRecord.objects.filter(run_id=run_b["id"]).count() == 10
     paths = {u.file_path.split("/")[0] for u in DataUpload.objects.all()}
     assert paths == {str(world.org_a.pk), str(world.org_b.pk)}
+
+
+# Access is decided before the request body is read ---------------------------------------------
+
+BROKEN_UPLOAD_BODY = {
+    "data": b"this is not a multipart body",
+    "content_type": "multipart/form-data; boundary=x",
+}
+BROKEN_RUN_BODY = {"data": b"{not json", "content_type": "application/json"}
+
+
+@pytest.mark.roles
+@pytest.mark.parametrize(
+    ("member", "expected"),
+    [("admin", 400), ("pm", 400), ("auditor", 400), ("viewer", 403), ("business", 403)],
+)
+def test_a_member_who_may_not_upload_is_refused_before_the_body_is_read(world, member, expected):
+    client = client_for(getattr(world.m, member))
+
+    response = client.post(data_url(world.a1, "uploads/"), **BROKEN_UPLOAD_BODY)
+
+    # Allowed roles reach the body and get a clean 400; the others never get that far.
+    assert response.status_code == expected
+    assert DataUpload.objects.count() == 0
+
+
+@pytest.mark.roles
+@pytest.mark.parametrize(
+    ("member", "expected"),
+    [("admin", 400), ("pm", 400), ("auditor", 400), ("viewer", 403), ("business", 403)],
+)
+def test_a_member_who_may_not_run_checks_is_refused_before_the_body_is_read(
+    world, member, expected
+):
+    client = client_for(getattr(world.m, member))
+
+    response = client.post(data_url(world.a1, "runs/"), **BROKEN_RUN_BODY)
+
+    assert response.status_code == expected
+    assert DataCheckRun.objects.count() == 0
+
+
+@pytest.mark.isolation
+@pytest.mark.parametrize("member", ["admin_b", "other_pm"])
+def test_a_member_who_cannot_see_the_project_gets_404_whatever_the_request_looks_like(
+    world, member
+):
+    # admin_b belongs to another organization; other_pm is not assigned to project A1.
+    client = client_for(getattr(world.m, member))
+
+    assert client.post(data_url(world.a1, "uploads/"), **BROKEN_UPLOAD_BODY).status_code == 404
+    assert client.post(data_url(world.a1, "runs/"), **BROKEN_RUN_BODY).status_code == 404
+    assert client.get(data_url(world.a1, "runs/1/flagged/?limit=abc")).status_code == 404
+
+
+@pytest.mark.roles
+def test_bad_paging_is_a_400_only_for_a_member_who_may_read(world):
+    url = data_url(world.a1, "runs/1/flagged/?limit=abc")
+
+    assert client_for(world.m.viewer).get(url).status_code == 400
+    assert client_for(world.m.business).get(url).status_code == 403

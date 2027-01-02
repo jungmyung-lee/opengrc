@@ -72,6 +72,18 @@ def require_project_access(*, actor_membership, project_id: int) -> Project:
     return project
 
 
+def require_upload_access(*, actor_membership, project_id: int) -> Project:
+    """For the upload endpoint, before its body is read: 404 if not visible, 403 if not allowed."""
+    project, _ = _project_for(actor_membership, project_id, "upload_csv")
+    return project
+
+
+def require_run_access(*, actor_membership, project_id: int) -> Project:
+    """For the run endpoint, before its body is read: 404 if not visible, 403 if not allowed."""
+    project, _ = _project_for(actor_membership, project_id, "run_data_checks")
+    return project
+
+
 # Uploads -----------------------------------------------------------------------------------
 
 
